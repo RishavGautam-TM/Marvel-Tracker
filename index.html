@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marvel Journey Tracker — First-Watch Order Companion</title>
+
+<style>
+/* =====================================================================
+   MARVEL JOURNEY TRACKER — STYLESHEET
+   -------------------------------------------------------------------
+   Design language: "Comic Multiverse" — a near-black cosmic backdrop
+   (evoking the space between universes / the TVA void), halftone-dot
+   comic-panel texture, a crimson/gold Marvel accent pair, and glass
+   panels that feel like HUD overlays from the TVA or Stark tech.
+   All fonts are system fonts (no external font files) so the whole
+   page renders correctly with zero network access.
+   ===================================================================== */
+
+:root{
+  /* ---- Color tokens ------------------------------------------------ */
+  --bg-0:#07070c;              /* deepest background */
+  --bg-1:#0d0e17;              /* base page background */
+  --bg-2:#13141f;              /* panel background */
+  --glass:rgba(255,255,255,0.045);
+  --glass-strong:rgba(255,255,255,0.08);
+  --glass-border:rgba(255,255,255,0.09);
+  --ink-0:#f4f3f8;             /* primary text */
+  --ink-1:#c8c7d6;             /* secondary text */
+  --ink-2:#8b899e;             /* tertiary / muted text */
+  --crimson:#e0263b;           /* Marvel red */
+  --crimson-glow:rgba(224,38,59,0.45);
+  --gold:#f0b90b;              /* Essential / legendary accent */
+  --gold-glow:rgba(240,185,11,0.4);
+  --portal:#7c5cff;            /* multiverse purple */
+  --portal-glow:rgba(124,92,255,0.4);
+  --teal:#33d9c8;              /* completed / positive accent */
+  --teal-glow:rgba(51,217,200,0.35);
+  --amber:#ff9f43;             /* watching state */
+  --slate:#5b5d70;             /* skipped state */
+  --danger:#ff4d5e;
+
+  /* ---- Type ---------------------------------------------------------
+     Display face: a bold, condensed system stack that reads like a
+     comic-book masthead without depending on any external font file.
+     Body face: the platform's native UI stack for maximum legibility. */
+  --font-display: "Arial Narrow", "Helvetica Neue Condensed", "Roboto Condensed", Impact, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-s:10px;
+  --radius-m:16px;
+  --radius-l:24px;
+  --shadow-panel: 0 20px 60px -20px rgba(0,0,0,0.7);
+}
+
+/* ---- Reset -------------------------------------------------------- */
+*,*::before,*::after{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  margin:0;
+  font-family:var(--font-body);
+  color:var(--ink-0);
+  background:
+    radial-gradient(1100px 600px at 12% -10%, rgba(224,38,59,0.16), transparent 60%),
+    radial-gradient(900px 700px at 110% 10%, rgba(124,92,255,0.14), transparent 55%),
+    radial-gradient(800px 800px at 50% 120%, rgba(51,217,200,0.08), transparent 60%),
+    var(--bg-1);
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+/* Halftone comic-panel texture, layered subtly over the whole page */
+body::before{
+  content:"";
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+  background-size: 14px 14px;
+  opacity:0.35;
+  mix-blend-mode:screen;
+}
+h1,h2,h3,h4{ margin:0; font-family:var(--font-display); letter-spacing:0.02em; text-transform:uppercase; }
+p{ margin:0; }
+button{ font-family:inherit; }
+a{ color:inherit; }
+::selection{ background:var(--crimson); color:white; }
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+}
+
+/* ---- Layout shell --------------------------------------------------- */
+.app{ position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:24px 20px 80px; }
+.visually-hidden{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* ---- Header ----------------------------------------------------------
+   The masthead: comic-style title, subtitle, and the release/timeline
+   order toggle (the page's "signature" interactive control). */
+.site-header{
+  display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;
+  gap:20px; padding:28px 0 24px; border-bottom:1px solid var(--glass-border); margin-bottom:24px;
+}
+.brand{ display:flex; align-items:center; gap:14px; }
+.brand-mark{
+  width:52px; height:52px; border-radius:14px; flex:none;
+  background: conic-gradient(from 220deg, var(--crimson), var(--portal), var(--gold), var(--crimson));
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-display); font-size:22px; font-weight:900; color:#0a0a12;
+  box-shadow:0 8px 24px -8px var(--crimson-glow);
+}
+.brand h1{ font-size:clamp(26px,4vw,38px); line-height:1; color:var(--ink-0); }
+.brand h1 span{ color:var(--crimson); }
+.brand .tagline{ font-family:var(--font-body); text-transform:none; letter-spacing:0; color:var(--ink-2); font-size:13.5px; margin-top:6px; }
+
+.order-toggle-wrap{ display:flex; flex-direction:column; align-items:flex-end; gap:8px; max-width:420px; }
+.order-toggle{
+  display:flex; background:var(--glass); border:1px solid var(--glass-border); border-radius:999px; padding:4px;
+  gap:2px; flex-wrap:wrap; justify-content:flex-end;
+}
+.order-toggle button{
+  border:none; background:transparent; color:var(--ink-1); padding:9px 16px; border-radius:999px;
+  font-size:12px; font-weight:700; letter-spacing:0.03em; text-transform:uppercase; cursor:pointer;
+  transition:background .2s ease, color .2s ease; white-space:nowrap;
+}
+.order-toggle button.active{ background:linear-gradient(135deg, var(--crimson), #a3172a); color:white; box-shadow:0 6px 18px -6px var(--crimson-glow); }
+.order-toggle button:not(.active):hover{ color:var(--ink-0); }
+.order-mode-explainer{
+  font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:12px; color:var(--ink-2);
+  text-align:right; line-height:1.4; margin:0;
+}
+
+/* ---- Glass panel base ------------------------------------------------ */
+.panel{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius-l);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:var(--shadow-panel);
+}
+
+/* ---- Dashboard --------------------------------------------------------
+   A grid of stat tiles + progress bars for phase/universe completion. */
+.dashboard{ padding:22px; margin-bottom:22px; }
+.dashboard-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+.dashboard-head h2{ font-size:15px; color:var(--ink-1); letter-spacing:0.08em; }
+.dashboard-head .next-watch{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:13px; color:var(--ink-2); }
+.dashboard-head .next-watch b{ color:var(--gold); font-weight:700; }
+
+.stat-grid{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:20px;
+}
+.stat-tile{
+  background:var(--glass-strong); border:1px solid var(--glass-border); border-radius:var(--radius-m);
+  padding:14px 16px; position:relative; overflow:hidden;
+}
+.stat-tile .stat-value{ font-family:var(--font-display); font-size:26px; color:var(--ink-0); line-height:1; }
+.stat-tile .stat-label{ font-size:11px; color:var(--ink-2); text-transform:uppercase; letter-spacing:0.06em; margin-top:6px; }
+.stat-tile.accent-gold .stat-value{ color:var(--gold); }
+.stat-tile.accent-teal .stat-value{ color:var(--teal); }
+.stat-tile.accent-portal .stat-value{ color:var(--portal); }
+.stat-tile.accent-crimson .stat-value{ color:var(--crimson); }
+
+.bars-grid{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+@media (max-width:760px){ .bars-grid{ grid-template-columns:1fr; } }
+.bar-group h3{ font-size:12px; color:var(--ink-2); letter-spacing:0.08em; margin-bottom:10px; }
+.bar-row{ display:grid; grid-template-columns:120px 1fr 40px; align-items:center; gap:10px; margin-bottom:8px; font-size:12.5px; }
+.bar-row .bar-name{ color:var(--ink-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bar-track{ height:8px; border-radius:999px; background:rgba(255,255,255,0.07); overflow:hidden; }
+.bar-fill{ height:100%; border-radius:999px; background:linear-gradient(90deg, var(--crimson), var(--gold)); transition:width .5s ease; }
+.bar-row .bar-pct{ text-align:right; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+
+/* ---- Achievements strip ------------------------------------------------ */
+.achievements{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; padding-top:16px; border-top:1px solid var(--glass-border); }
+.badge{
+  display:flex; align-items:center; gap:8px; padding:7px 12px 7px 8px; border-radius:999px;
+  background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); font-size:12px; color:var(--ink-2);
+}
+.badge.unlocked{ background:linear-gradient(135deg, rgba(240,185,11,0.18), rgba(224,38,59,0.12)); border-color:rgba(240,185,11,0.4); color:var(--ink-0); }
+.badge .icon{ font-size:15px; filter:grayscale(1) opacity(0.5); }
+.badge.unlocked .icon{ filter:none; }
+
+/* ---- Controls bar: search / filters / sort ---------------------------- */
+.controls{ padding:16px 18px; margin-bottom:20px; display:flex; flex-direction:column; gap:14px; }
+.controls-row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.search-box{ position:relative; flex:1 1 260px; min-width:220px; }
+.search-box input{
+  width:100%; padding:11px 14px 11px 38px; border-radius:12px; border:1px solid var(--glass-border);
+  background:rgba(255,255,255,0.04); color:var(--ink-0); font-size:14px; outline:none;
+  transition:border-color .2s ease, background .2s ease;
+}
+.search-box input:focus{ border-color:var(--crimson); background:rgba(255,255,255,0.07); }
+.search-box input::placeholder{ color:var(--ink-2); }
+.search-box .search-icon{ position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:0.5; font-size:14px; }
+
+.select-wrap select{
+  padding:10px 14px; border-radius:12px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.04);
+  color:var(--ink-0); font-size:13px; outline:none; cursor:pointer;
+}
+.select-wrap select:focus{ border-color:var(--crimson); }
+
+.filter-chips{ display:flex; gap:8px; flex-wrap:wrap; }
+.chip{
+  padding:7px 14px; border-radius:999px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.03);
+  color:var(--ink-2); font-size:12.5px; cursor:pointer; user-select:none; transition:all .18s ease; font-weight:600;
+}
+.chip:hover{ color:var(--ink-0); border-color:rgba(255,255,255,0.25); }
+.chip.active{ background:linear-gradient(135deg, var(--crimson), #a3172a); color:white; border-color:transparent; box-shadow:0 6px 16px -6px var(--crimson-glow); }
+.chip .count{ opacity:0.7; margin-left:5px; font-weight:400; }
+
+.result-meta{ font-size:12.5px; color:var(--ink-2); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.result-meta .backup-actions{ display:flex; gap:8px; }
+.ghost-btn{
+  padding:7px 12px; border-radius:9px; background:transparent; border:1px solid var(--glass-border); color:var(--ink-1);
+  font-size:12px; cursor:pointer; font-weight:600; transition:all .18s ease;
+}
+.ghost-btn:hover{ border-color:var(--crimson); color:var(--ink-0); }
+.ghost-btn.danger:hover{ border-color:var(--danger); color:var(--danger); }
+
+/* ---- Project grid ------------------------------------------------------ */
+.grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:18px; }
+.empty-state{ text-align:center; padding:60px 20px; color:var(--ink-2); }
+.empty-state .emoji{ font-size:40px; display:block; margin-bottom:12px; }
+
+/* ---- Project card ------------------------------------------------------ */
+.card{
+  position:relative; border-radius:var(--radius-m); overflow:hidden; cursor:pointer;
+  background:var(--glass-strong); border:1px solid var(--glass-border);
+  transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+  display:flex; flex-direction:column;
+}
+.card:hover{ transform:translateY(-5px); border-color:rgba(255,255,255,0.22); box-shadow:0 24px 50px -20px rgba(0,0,0,0.65); }
+.card:focus-visible{ outline:2px solid var(--crimson); outline-offset:3px; }
+
+.poster{
+  height:160px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:14px 10px; background-size:cover; background-position:center; overflow:hidden; text-align:center;
+}
+.poster::before{
+  /* faint diagonal sheen for a "title card" feel */
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(115deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 30%);
+  pointer-events:none;
+}
+.poster::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(8,8,14,0.88) 100%); }
+.poster .poster-title{
+  position:relative; z-index:1; font-family:var(--font-display); font-weight:900; text-transform:uppercase;
+  letter-spacing:0.01em; color:#fff; line-height:1.08; text-shadow:0 3px 14px rgba(0,0,0,0.65);
+  max-width:100%; overflow-wrap:break-word;
+}
+.poster .poster-glyph{
+  position:relative; z-index:1; font-size:15px; margin-bottom:6px; opacity:0.75;
+  filter:drop-shadow(0 3px 8px rgba(0,0,0,0.5));
+}
+.poster .universe-badge{
+  position:absolute; left:10px; bottom:10px; z-index:1; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase;
+  padding:4px 9px; border-radius:999px; background:rgba(8,8,14,0.6); border:1px solid rgba(255,255,255,0.18); color:var(--ink-0);
+}
+.status-dot{
+  position:absolute; top:10px; right:10px; z-index:1; width:11px; height:11px; border-radius:50%;
+  border:2px solid rgba(8,8,14,0.7); box-shadow:0 0 0 2px rgba(255,255,255,0.15);
+}
+
+.card-body{ padding:14px 16px 16px; display:flex; flex-direction:column; gap:8px; flex:1; }
+.card-title-row{ display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+.card-title{ font-family:var(--font-display); font-size:16px; line-height:1.15; color:var(--ink-0); }
+.card-meta{ display:flex; flex-wrap:wrap; gap:6px; font-size:11px; color:var(--ink-2); }
+.pill{ padding:2px 8px; border-radius:999px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.03); white-space:nowrap; }
+.pill.importance-Essential{ border-color:rgba(240,185,11,0.45); color:var(--gold); }
+.pill.importance-Recommended{ border-color:rgba(124,92,255,0.4); color:var(--portal); }
+.pill.importance-Optional{ border-color:rgba(255,255,255,0.14); color:var(--ink-2); }
+.pill.importance-Completionist{ border-color:rgba(91,93,112,0.5); color:var(--slate); background:rgba(91,93,112,0.08); }
+.pill.status-dated{ border-color:rgba(255,159,67,0.4); color:var(--amber); }
+.pill.status-window{ border-color:rgba(124,92,255,0.4); color:var(--portal); }
+.pill.status-development{ border-color:rgba(255,255,255,0.14); color:var(--ink-2); font-style:italic; }
+
+.card-why{ font-size:12.5px; color:var(--ink-1); line-height:1.45; flex:1; }
+
+.card-footer{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
+.status-select{
+  flex:1; padding:8px 10px; border-radius:9px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.05);
+  color:var(--ink-0); font-size:12px; font-weight:600; cursor:pointer; outline:none;
+}
+.status-select:focus{ border-color:var(--crimson); }
+/* The dropdown POPUP list (the <option> elements) is rendered by the
+   browser/OS, not by our glass panel CSS, and it defaults to a white
+   background. Without explicit colors here, our light --ink-0 text
+   becomes nearly invisible against that white popup — so every option
+   gets an explicit dark background + light, legible text. */
+.status-select option{ background:#181923; color:var(--ink-0); }
+.select-wrap select option{ background:#181923; color:var(--ink-0); }
+.expand-hint{ font-size:11px; color:var(--ink-2); white-space:nowrap; }
+
+/* Progress sliver along the bottom edge of a card, filled per status */
+.card-progress{ height:3px; width:100%; background:rgba(255,255,255,0.06); }
+.card-progress span{ display:block; height:100%; }
+
+/* ---- Modal -------------------------------------------------------------- */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(4,4,8,0.72); backdrop-filter:blur(6px); z-index:50;
+  display:flex; align-items:flex-start; justify-content:center; padding:40px 16px; overflow-y:auto;
+}
+.modal{
+  width:100%; max-width:720px; background:var(--bg-2); border:1px solid var(--glass-border); border-radius:var(--radius-l);
+  box-shadow:0 40px 100px -30px rgba(0,0,0,0.85); overflow:hidden; margin-bottom:40px;
+}
+.modal-hero{ padding:28px 28px 20px; position:relative; background:linear-gradient(135deg, rgba(224,38,59,0.16), rgba(124,92,255,0.12)); }
+.modal-close{
+  position:absolute; top:16px; right:16px; width:34px; height:34px; border-radius:50%; border:1px solid var(--glass-border);
+  background:rgba(255,255,255,0.06); color:var(--ink-0); font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.modal-close:hover{ background:rgba(255,255,255,0.14); }
+.modal-hero h2{ font-size:26px; color:var(--ink-0); margin-bottom:8px; padding-right:40px; }
+.modal-meta{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+.modal-synopsis{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:14px; color:var(--ink-1); line-height:1.55; }
+
+.modal-body{ padding:22px 28px 28px; display:flex; flex-direction:column; gap:20px; }
+.modal-section h4{ font-size:11.5px; letter-spacing:0.08em; color:var(--ink-2); margin-bottom:8px; }
+.why-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.why-list li{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:13.5px; color:var(--ink-1); padding-left:18px; position:relative; }
+.why-list li::before{ content:"✦"; position:absolute; left:0; color:var(--gold); font-size:11px; top:2px; }
+
+.dep-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width:520px){ .dep-grid{ grid-template-columns:1fr; } }
+.dep-box{ background:rgba(255,255,255,0.03); border:1px solid var(--glass-border); border-radius:12px; padding:12px 14px; }
+.dep-box h5{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+.dep-box ul{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+.dep-box li{ font-size:12.5px; color:var(--ink-1); }
+.dep-box.required h5{ color:var(--crimson); }
+.dep-box.recommended h5{ color:var(--gold); }
+.dep-box.introduces h5{ color:var(--portal); }
+.dep-box.leadsinto h5{ color:var(--teal); }
+.dep-box .none{ color:var(--ink-2); font-style:italic; }
+
+.modal-fact-row{ display:flex; flex-wrap:wrap; gap:10px; }
+.fact{ background:rgba(255,255,255,0.03); border:1px solid var(--glass-border); border-radius:10px; padding:8px 12px; font-size:12px; color:var(--ink-1); }
+.fact b{ color:var(--ink-0); display:block; font-size:13px; margin-top:2px; }
+
+.status-editor{ display:flex; gap:8px; flex-wrap:wrap; }
+.status-editor button{
+  padding:9px 14px; border-radius:10px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.04);
+  color:var(--ink-1); font-size:12.5px; font-weight:700; cursor:pointer; transition:all .18s ease;
+}
+.status-editor button.active{ color:#0a0a12; border-color:transparent; }
+.status-editor button[data-status="completed"].active{ background:var(--teal); }
+.status-editor button[data-status="watching"].active{ background:var(--amber); }
+.status-editor button[data-status="need-to-watch"].active{ background:linear-gradient(135deg, var(--crimson), #a3172a); color:white; }
+.status-editor button[data-status="skipped"].active{ background:var(--slate); color:white; }
+.status-editor button[data-status="rewatch"].active{ background:var(--portal); }
+
+.reason-note{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:13px; color:var(--ink-1); background:rgba(240,185,11,0.08); border:1px solid rgba(240,185,11,0.25); border-radius:12px; padding:12px 14px; line-height:1.5; }
+.reason-note b{ color:var(--gold); }
+
+/* ---- Footer / data controls -------------------------------------------- */
+.footer{ margin-top:36px; padding:20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.footer .fine-print{ font-size:11.5px; color:var(--ink-2); line-height:1.5; max-width:560px; }
+.footer .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+
+/* ---- Toast ---------------------------------------------------------------- */
+.toast{
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; pointer-events:none;
+  background:var(--bg-2); border:1px solid var(--glass-border); color:var(--ink-0); padding:12px 20px; border-radius:12px;
+  font-size:13px; box-shadow:0 20px 50px -20px rgba(0,0,0,0.7); z-index:100; transition:all .25s ease;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
+
+/* Hidden file input used for JSON import */
+input[type="file"]{ display:none; }
+
+/* ---- Scrollbar styling (webkit) ---------------------------------------- */
+::-webkit-scrollbar{ width:10px; height:10px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.15); border-radius:999px; }
+::-webkit-scrollbar-thumb:hover{ background:rgba(255,255,255,0.28); }
+
+/* ---- Keyboard focus visibility everywhere ------------------------------- */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible{
+  outline:2px solid var(--crimson); outline-offset:2px;
+}
+
+/* ---- Responsive tweaks --------------------------------------------------- */
+@media (max-width:600px){
+  .stat-grid{ grid-template-columns:repeat(2,1fr); }
+  .site-header{ flex-direction:column; align-items:flex-start; }
+}
+</style>
+</head>
+<body>
+<!-- =======================================================================
+     APP ROOT — everything below is rendered / re-rendered by JS.
+     Static shell elements (header, controls, footer) live here; dynamic
+     regions (#dashboard, #grid, #achievements, #modal-root) are filled
+     in by render functions in the script block.
+     ======================================================================= -->
+<div class="app">
+
+  <!-- ---------------------------------------------------------------
+       HEADER: masthead + release/timeline order toggle
+       --------------------------------------------------------------- -->
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">MJ</div>
+      <div>
+        <h1>Marvel <span>Journey</span> Tracker</h1>
+        <p class="tagline">Your personal, spoiler-free companion for a first-time watch of the Marvel Multiverse.</p>
+      </div>
+    </div>
+    <div class="order-toggle-wrap">
+      <div class="order-toggle" role="group" aria-label="Watch order mode">
+        <button type="button" id="orderCuratedBtn" class="active" data-mode="curated">Curated First-Watch</button>
+        <button type="button" id="orderOriginalBtn" data-mode="original">Original Release Order</button>
+        <button type="button" id="orderTimelineBtn" data-mode="timeline">Timeline Order</button>
+      </div>
+      <p class="order-mode-explainer" id="orderModeExplainer"></p>
+    </div>
+  </header>
+
+  <!-- ---------------------------------------------------------------
+       DASHBOARD: stats, phase/universe completion bars, achievements
+       --------------------------------------------------------------- -->
+  <section class="panel dashboard" id="dashboard" aria-label="Progress dashboard">
+    <!-- filled by renderDashboard() -->
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       CONTROLS: search, sort, filter chips, result count + backup
+       --------------------------------------------------------------- -->
+  <section class="panel controls" aria-label="Search and filters">
+    <div class="controls-row">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">&#128269;</span>
+        <input type="text" id="searchInput" placeholder="Search titles, characters, villains, teams…" autocomplete="off">
+      </div>
+      <div class="select-wrap">
+        <label class="visually-hidden" for="sortSelect">Sort by</label>
+        <select id="sortSelect">
+          <option value="order">Sort: Curated Order</option>
+          <option value="alpha">Sort: Alphabetical</option>
+          <option value="universe">Sort: Universe</option>
+          <option value="runtime">Sort: Runtime</option>
+          <option value="completion">Sort: Completion</option>
+          <option value="importance">Sort: Importance</option>
+        </select>
+      </div>
+    </div>
+    <div class="controls-row filter-chips" id="filterChips">
+      <!-- filled by renderFilterChips() -->
+    </div>
+    <div class="result-meta">
+      <span id="resultCount"></span>
+      <div class="backup-actions">
+        <button class="ghost-btn" id="exportBtn" type="button">Export JSON</button>
+        <button class="ghost-btn" id="importBtn" type="button">Import JSON</button>
+        <button class="ghost-btn danger" id="resetBtn" type="button">Reset Progress</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       PROJECT GRID
+       --------------------------------------------------------------- -->
+  <section id="grid" class="grid" aria-label="Marvel projects"></section>
+
+  <!-- ---------------------------------------------------------------
+       FOOTER
+       --------------------------------------------------------------- -->
+  <footer class="footer panel">
+    <p class="fine-print">
+      All progress is saved automatically in this browser's local storage — nothing is uploaded anywhere.
+      Descriptions are written to be completely spoiler-free for first-time viewers. Use Export to back up
+      your progress as a JSON file, or Import to restore / transfer it to another browser.
+    </p>
+    <div class="actions">
+      <span class="fine-print" id="entryCount"></span>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Hidden file input for JSON import -->
+<input type="file" id="importFile" accept="application/json">
+
+<!-- Modal root: a single project's expanded detail view -->
+<div id="modalRoot"></div>
+
+<!-- Toast root: brief confirmation messages (saved, imported, etc.) -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   MARVEL JOURNEY TRACKER — APPLICATION LOGIC
+   -------------------------------------------------------------------------
+   Table of contents (search for these headers to jump around the file):
+     1. DATA            — the curated project dataset (injected above)
+     2. CONSTANTS        — lookup tables for statuses, universes, icons
+     3. STATE            — the single in-memory state object + persistence
+     4. DERIVED HELPERS   — pure functions that compute stats from state
+     5. FILTER / SORT / SEARCH — turns the raw list into what's on screen
+     6. RENDER: DASHBOARD — stat tiles, completion bars, achievements
+     7. RENDER: FILTER CHIPS
+     8. RENDER: GRID / CARDS
+     9. RENDER: MODAL (expanded project detail)
+    10. EVENTS            — wiring up all the interactive controls
+    11. IMPORT / EXPORT / RESET
+    12. INIT              — kicks everything off on page load
+   ========================================================================= */
+
+(function(){
+  "use strict";
+
+  /* =======================================================================
+     1. DATA
+     The full curated dataset. Injected as a plain array literal (no
+     functions/side effects), see DATA_RAW below.
+     ======================================================================= */
+  const DATA_RAW = [{"status":"need-to-watch","id":"iron-man","title":"Iron Man","year":2008,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":126,"why":["The film that started the MCU.","Introduces Tony Stark and S.H.I.E.L.D.","Sets the tone for the entire franchise."],"synopsis":"A billionaire weapons manufacturer builds a high-tech suit of armor after a life-changing event and becomes a hero.","reqBefore":[],"recBefore":[],"leadsInto":["iron-man-2","the-avengers"],"introduces":["Tony Stark / Iron Man","Nick Fury","S.H.I.E.L.D."],"reason":"The origin point of the entire shared universe — everything below builds on it.","notes":"Stay through the credits for the first-ever MCU post-credit scene.","streaming":"Disney+","tags":["tony stark","stark industries","shield"],"releaseDate":"2008-05-02","productionStatus":"released","releaseWindow":null,"timelineStart":2010,"timelineEnd":2010,"timelineLabel":"2010","timelineSort":2010,"originalReleaseOrder":9,"curatedOrder":1},{"status":"need-to-watch","id":"incredible-hulk","title":"The Incredible Hulk","year":2008,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Optional","skip":"Mostly","runtime":112,"why":["Introduces General Ross, a recurring MCU figure.","Establishes the Hulk's backstory before later Avengers films."],"synopsis":"On the run from the military, Bruce Banner searches for a cure to the condition that turns him into a raging green monster.","reqBefore":[],"recBefore":["iron-man"],"leadsInto":["the-avengers"],"introduces":["Bruce Banner / Hulk","Thaddeus Ross"],"reason":"Watched early since it is a standalone origin story with a different lead actor than later Hulk appearances.","notes":"Edward Norton plays Banner here only; Mark Ruffalo takes over from Avengers onward.","streaming":"Disney+","tags":["bruce banner","hulk","general ross"],"releaseDate":"2008-06-13","productionStatus":"released","releaseWindow":null,"timelineStart":2010,"timelineEnd":2010,"timelineLabel":"2010","timelineSort":2010,"originalReleaseOrder":10,"curatedOrder":2},{"status":"need-to-watch","id":"iron-man-2","title":"Iron Man 2","year":2010,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":124,"why":["Introduces Black Widow and War Machine.","Expands S.H.I.E.L.D. and sets up the Avengers Initiative."],"synopsis":"As the world learns of his double life, Tony Stark faces pressure from the government, business rivals, and a vengeful new enemy.","reqBefore":["iron-man"],"recBefore":[],"leadsInto":["the-avengers"],"introduces":["Natasha Romanoff / Black Widow","James Rhodes / War Machine"],"reason":"Direct sequel to Iron Man that bridges into the wider team-up storyline.","notes":"","streaming":"Disney+","tags":["black widow","war machine","shield"],"releaseDate":"2010-05-07","productionStatus":"released","releaseWindow":null,"timelineStart":2011,"timelineEnd":2011,"timelineLabel":"2011","timelineSort":2011,"originalReleaseOrder":12,"curatedOrder":3},{"status":"need-to-watch","id":"thor","title":"Thor","year":2011,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":115,"why":["Introduces Thor, Loki, and the cosmic side of the MCU.","Loki becomes one of the franchise's defining figures."],"synopsis":"Banished from Asgard, the arrogant god of thunder must learn humility on Earth while a threat brews at home.","reqBefore":[],"recBefore":[],"leadsInto":["the-avengers"],"introduces":["Thor Odinson","Loki","Asgard"],"reason":"Needed before the Avengers assemble; opens up the cosmic/Asgardian side of the universe.","notes":"","streaming":"Disney+","tags":["thor","loki","asgard"],"releaseDate":"2011-05-06","productionStatus":"released","releaseWindow":null,"timelineStart":965,"timelineEnd":2011,"timelineLabel":"Flashback to Asgard’s ancient wars; present-day story in 2011","timelineSort":2011,"originalReleaseOrder":13,"curatedOrder":4},{"status":"need-to-watch","id":"captain-america-first-avenger","title":"Captain America: The First Avenger","year":2011,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":124,"why":["Introduces Steve Rogers and the Super Soldier program.","Explains the origins of S.H.I.E.L.D. and Hydra."],"synopsis":"A frail young man is transformed into a super-soldier during World War II and battles a secret Nazi science division.","reqBefore":[],"recBefore":[],"leadsInto":["the-avengers"],"introduces":["Steve Rogers / Captain America","Peggy Carter","Hydra"],"reason":"The last piece introduced before the team assembles in The Avengers.","notes":"","streaming":"Disney+","tags":["captain america","steve rogers","hydra","peggy carter"],"releaseDate":"2011-07-22","productionStatus":"released","releaseWindow":null,"timelineStart":1943,"timelineEnd":2011,"timelineLabel":"1943 (WWII) — epilogue scene in 2011","timelineSort":1943,"originalReleaseOrder":15,"curatedOrder":5},{"status":"need-to-watch","id":"the-avengers","title":"The Avengers","year":2012,"universe":"MCU","category":"Movie","phase":"Phase 1","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":143,"why":["The first team-up — a landmark moment for the genre.","Pays off five previous origin films at once."],"synopsis":"Earth's mightiest heroes must learn to work as a team when a god from another realm threatens global safety.","reqBefore":["iron-man","thor","captain-america-first-avenger"],"recBefore":["incredible-hulk","iron-man-2"],"leadsInto":["iron-man-3","avengers-age-of-ultron"],"introduces":["The Avengers as a team"],"reason":"Requires the four Phase 1 origin films to land emotionally.","notes":"","streaming":"Disney+","tags":["avengers","loki","shield"],"releaseDate":"2012-05-04","productionStatus":"released","releaseWindow":null,"timelineStart":2012,"timelineEnd":2012,"timelineLabel":"2012","timelineSort":2012,"originalReleaseOrder":16,"curatedOrder":6},{"status":"need-to-watch","id":"iron-man-3","title":"Iron Man 3","year":2013,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":130,"why":["Shows the personal toll of the Avengers' battle on Tony Stark."],"synopsis":"Haunted by the events in New York, Tony Stark must confront a mysterious terrorist while his world is torn apart.","reqBefore":["the-avengers"],"recBefore":[],"leadsInto":[],"introduces":["Extremis"],"reason":"Directly follows Tony's emotional arc after The Avengers.","notes":"","streaming":"Disney+","tags":["tony stark","mandarin"],"releaseDate":"2013-05-03","productionStatus":"released","releaseWindow":null,"timelineStart":2013,"timelineEnd":2013,"timelineLabel":"2013","timelineSort":2013,"originalReleaseOrder":18,"curatedOrder":7},{"status":"need-to-watch","id":"thor-dark-world","title":"Thor: The Dark World","year":2013,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":112,"why":["Expands Asgard and the Nine Realms.","Sets up the location of a future Infinity Stone."],"synopsis":"Thor must protect Earth and Asgard from an ancient race led by a vengeful enemy that predates the universe itself.","reqBefore":["thor"],"recBefore":[],"leadsInto":[],"introduces":["The Dark Elves","Reality Stone"],"reason":"Direct sequel to Thor; best watched before Ragnarok.","notes":"","streaming":"Disney+","tags":["thor","loki","asgard"],"releaseDate":"2013-11-08","productionStatus":"released","releaseWindow":null,"timelineStart":2013,"timelineEnd":2013,"timelineLabel":"2013","timelineSort":2013,"originalReleaseOrder":20,"curatedOrder":8},{"status":"need-to-watch","id":"captain-america-winter-soldier","title":"Captain America: The Winter Soldier","year":2014,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":136,"why":["A turning point that reshapes S.H.I.E.L.D. for the rest of the saga.","Introduces the Winter Soldier and Sam Wilson."],"synopsis":"Captain America teams up with Black Widow and a new ally to uncover a conspiracy that threatens to compromise the world.","reqBefore":["captain-america-first-avenger","the-avengers"],"recBefore":[],"leadsInto":["avengers-age-of-ultron","captain-america-civil-war"],"introduces":["Bucky Barnes / Winter Soldier","Sam Wilson / Falcon"],"reason":"Essential — changes the status quo of S.H.I.E.L.D. referenced throughout the rest of the MCU.","notes":"","streaming":"Disney+","tags":["captain america","bucky barnes","falcon","hydra"],"releaseDate":"2014-04-04","productionStatus":"released","releaseWindow":null,"timelineStart":2014,"timelineEnd":2014,"timelineLabel":"2014","timelineSort":2014,"originalReleaseOrder":21,"curatedOrder":9},{"status":"need-to-watch","id":"guardians-vol-1","title":"Guardians of the Galaxy","year":2014,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":121,"why":["Introduces the cosmic team that becomes central to Infinity War.","A tonal shift that broadens the MCU's scope."],"synopsis":"A group of misfit outlaws in deep space must band together to protect a powerful artifact from a dangerous fanatic.","reqBefore":[],"recBefore":[],"leadsInto":["avengers-infinity-war"],"introduces":["Star-Lord","Gamora","Drax","Rocket","Groot","The Infinity Stones (as a concept)"],"reason":"Standalone cosmic introduction needed before the stones become central to the saga.","notes":"","streaming":"Disney+","tags":["star-lord","gamora","rocket","groot","thanos"],"releaseDate":"2014-08-01","productionStatus":"released","releaseWindow":null,"timelineStart":2014,"timelineEnd":2014,"timelineLabel":"2014","timelineSort":2014,"originalReleaseOrder":24,"curatedOrder":10},{"status":"need-to-watch","id":"avengers-age-of-ultron","title":"Avengers: Age of Ultron","year":2015,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":141,"why":["Introduces Vision, Scarlet Witch, and Quicksilver.","Sets up the Avengers' internal fractures."],"synopsis":"When Tony Stark's attempt to safeguard humanity backfires, the Avengers must stop a new artificial threat.","reqBefore":["the-avengers","captain-america-winter-soldier"],"recBefore":[],"leadsInto":["captain-america-civil-war"],"introduces":["Vision","Wanda Maximoff / Scarlet Witch","Pietro Maximoff"],"reason":"Direct follow-up to The Avengers with consequences carried through Phase 3.","notes":"","streaming":"Disney+","tags":["vision","scarlet witch","ultron"],"releaseDate":"2015-05-01","productionStatus":"released","releaseWindow":null,"timelineStart":2015,"timelineEnd":2015,"timelineLabel":"2015","timelineSort":2015,"originalReleaseOrder":26,"curatedOrder":11},{"status":"need-to-watch","id":"ant-man","title":"Ant-Man","year":2015,"universe":"MCU","category":"Movie","phase":"Phase 2","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":117,"why":["A lighter heist-movie tone.","Introduces a hero who plays a key role in Endgame."],"synopsis":"A master thief is recruited to pull off a high-tech heist while shrinking down to insect size.","reqBefore":[],"recBefore":[],"leadsInto":["captain-america-civil-war","avengers-endgame"],"introduces":["Scott Lang / Ant-Man","Hank Pym","the Quantum Realm (as a concept)"],"reason":"Establishes Pym Particles and the Quantum Realm, both critical later in the saga.","notes":"","streaming":"Disney+","tags":["ant-man","scott lang","pym"],"releaseDate":"2015-07-17","productionStatus":"released","releaseWindow":null,"timelineStart":2015,"timelineEnd":2015,"timelineLabel":"2015","timelineSort":2015,"originalReleaseOrder":27,"curatedOrder":12},{"status":"need-to-watch","id":"captain-america-civil-war","title":"Captain America: Civil War","year":2016,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":147,"why":["Splits the Avengers and reshapes team dynamics going forward.","Introduces Black Panther and this era's Spider-Man."],"synopsis":"Political pressure to oversee the Avengers drives a wedge between Captain America and Iron Man.","reqBefore":["avengers-age-of-ultron"],"recBefore":[],"leadsInto":["black-panther","spider-man-homecoming","avengers-infinity-war"],"introduces":["T'Challa / Black Panther","Peter Parker / Spider-Man (MCU)"],"reason":"A pivotal fracture point referenced constantly through Infinity War.","notes":"","streaming":"Disney+","tags":["captain america","iron man","black panther","spider-man"],"releaseDate":"2016-05-06","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":32,"curatedOrder":13},{"status":"need-to-watch","id":"doctor-strange","title":"Doctor Strange","year":2016,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":115,"why":["Introduces magic and the multiverse to the MCU.","Sets up a key player in Infinity War and beyond."],"synopsis":"A brilliant but arrogant surgeon discovers the mystic arts after a career-ending accident.","reqBefore":[],"recBefore":[],"leadsInto":["avengers-infinity-war","doctor-strange-multiverse-of-madness"],"introduces":["Stephen Strange","The Time Stone","the Multiverse (as a concept)"],"reason":"Introduces magic and the multiverse concept that pays off much later.","notes":"","streaming":"Disney+","tags":["doctor strange","sorcerer supreme","multiverse"],"releaseDate":"2016-11-04","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":35,"curatedOrder":14},{"status":"need-to-watch","id":"guardians-vol-2","title":"Guardians of the Galaxy Vol. 2","year":2017,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":136,"why":["Deepens Star-Lord's backstory.","Expands the found-family theme of the team."],"synopsis":"The Guardians unravel the mystery of Star-Lord's true parentage while facing threats from within and without.","reqBefore":["guardians-vol-1"],"recBefore":[],"leadsInto":["avengers-infinity-war"],"introduces":["Ego","Mantis"],"reason":"Direct sequel; best watched before the Guardians reappear in Infinity War.","notes":"","streaming":"Disney+","tags":["star-lord","gamora","rocket","groot"],"releaseDate":"2017-05-05","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2017,"timelineLabel":"2017","timelineSort":2017,"originalReleaseOrder":38,"curatedOrder":15},{"status":"need-to-watch","id":"spider-man-homecoming","title":"Spider-Man: Homecoming","year":2017,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":133,"why":["The MCU's first full Spider-Man solo outing.","Ties directly into the fallout of Civil War."],"synopsis":"Peter Parker balances high-school life with his new responsibilities as a young, inexperienced hero under Tony Stark's wing.","reqBefore":["captain-america-civil-war"],"recBefore":[],"leadsInto":["avengers-infinity-war","spider-man-far-from-home"],"introduces":["Ned Leeds","Michelle \"MJ\" Jones"],"reason":"Required for later Spider-Man films and Tony Stark's mentor arc.","notes":"","streaming":"Disney+","tags":["spider-man","peter parker","vulture"],"releaseDate":"2017-07-07","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":39,"curatedOrder":16},{"status":"need-to-watch","id":"thor-ragnarok","title":"Thor: Ragnarok","year":2017,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":130,"why":["A tonal reinvention of the Thor series.","Directly sets up the opening of Infinity War."],"synopsis":"Imprisoned on the far side of the universe, Thor must race home to stop the apocalypse of his homeworld.","reqBefore":["thor","thor-dark-world"],"recBefore":[],"leadsInto":["avengers-infinity-war"],"introduces":["Valkyrie","Hela"],"reason":"Its final scenes lead directly into the opening of Infinity War.","notes":"","streaming":"Disney+","tags":["thor","hulk","valkyrie"],"releaseDate":"2017-11-03","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2017,"timelineLabel":"2017","timelineSort":2017,"originalReleaseOrder":41,"curatedOrder":17},{"status":"need-to-watch","id":"black-panther","title":"Black Panther","year":2018,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":134,"why":["A cultural landmark that deepens Wakanda and its politics.","Essential emotional context before Infinity War and Wakanda Forever."],"synopsis":"After the death of his father, T'Challa returns home to Wakanda to assume the throne, but a challenger threatens his reign.","reqBefore":["captain-america-civil-war"],"recBefore":[],"leadsInto":["avengers-infinity-war","black-panther-wakanda-forever"],"introduces":["Wakanda society","Erik Killmonger","Shuri"],"reason":"Required emotional grounding before Wakanda plays a major role in Infinity War.","notes":"","streaming":"Disney+","tags":["black panther","wakanda","shuri"],"releaseDate":"2018-02-16","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":43,"curatedOrder":18},{"status":"need-to-watch","id":"avengers-infinity-war","title":"Avengers: Infinity War","year":2018,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":149,"why":["The culmination of ten years of storytelling.","Nearly every hero introduced so far appears together."],"synopsis":"The Avengers and their allies must be willing to sacrifice everything to stop a powerful cosmic warlord before he collects all the Infinity Stones.","reqBefore":["the-avengers","guardians-vol-2","doctor-strange","black-panther","thor-ragnarok","spider-man-homecoming"],"recBefore":[],"leadsInto":["avengers-endgame"],"introduces":["Thanos (as an active threat)"],"reason":"Requires nearly every prior Phase 1-3 film to have full weight.","notes":"","streaming":"Disney+","tags":["thanos","avengers","infinity stones"],"releaseDate":"2018-04-27","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":45,"curatedOrder":19},{"status":"need-to-watch","id":"ant-man-wasp","title":"Ant-Man and the Wasp","year":2018,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":118,"why":["Expands the Quantum Realm, crucial for Endgame."],"synopsis":"Scott Lang balances family life with a new mission alongside Hope van Dyne, now the Wasp.","reqBefore":["ant-man"],"recBefore":[],"leadsInto":["avengers-endgame"],"introduces":["Hope van Dyne / Wasp"],"reason":"Its final scene has major consequences carried directly into Endgame.","notes":"","streaming":"Disney+","tags":["ant-man","wasp","quantum realm"],"releaseDate":"2018-07-06","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":48,"curatedOrder":20},{"status":"need-to-watch","id":"captain-marvel","title":"Captain Marvel","year":2019,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Recommended","skip":"Mostly","runtime":124,"why":["Introduces one of the MCU's most powerful heroes.","Explains Nick Fury's backstory."],"synopsis":"A former Air Force pilot becomes one of the galaxy's most powerful heroes when Earth is caught in the middle of an intergalactic war.","reqBefore":[],"recBefore":[],"leadsInto":["avengers-endgame"],"introduces":["Carol Danvers / Captain Marvel","the Skrulls"],"reason":"Best right before Endgame, where she plays a direct role.","notes":"","streaming":"Disney+","tags":["captain marvel","carol danvers","skrulls"],"releaseDate":"2019-03-08","productionStatus":"released","releaseWindow":null,"timelineStart":1995,"timelineEnd":1995,"timelineLabel":"1995, with a framing scene shortly before Endgame (2018)","timelineSort":1995,"originalReleaseOrder":54,"curatedOrder":21},{"status":"need-to-watch","id":"avengers-endgame","title":"Avengers: Endgame","year":2019,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":181,"why":["The emotional payoff to eleven years of storytelling.","Concludes several founding heroes' arcs."],"synopsis":"The surviving Avengers assemble once more to undo the damage caused by Thanos, whatever the cost.","reqBefore":["avengers-infinity-war","ant-man-wasp","captain-marvel"],"recBefore":[],"leadsInto":["spider-man-far-from-home"],"introduces":[],"reason":"The direct continuation and closing chapter of the Infinity Saga.","notes":"","streaming":"Disney+","tags":["avengers","thanos","time travel"],"releaseDate":"2019-04-26","productionStatus":"released","releaseWindow":null,"timelineStart":2023,"timelineEnd":2023,"timelineLabel":"2023","timelineSort":2023,"originalReleaseOrder":55,"curatedOrder":22},{"status":"need-to-watch","id":"spider-man-far-from-home","title":"Spider-Man: Far From Home","year":2019,"universe":"MCU","category":"Movie","phase":"Phase 3","saga":"Infinity Saga","importance":"Essential","skip":"No","runtime":129,"why":["Closes out the Infinity Saga.","Sets up the multiverse arc that follows."],"synopsis":"Peter Parker joins his classmates on a European trip, only to be pulled back into action by a mysterious new ally.","reqBefore":["avengers-endgame","spider-man-homecoming"],"recBefore":[],"leadsInto":["spider-man-no-way-home"],"introduces":["Quentin Beck / Mysterio"],"reason":"The official coda to the Infinity Saga and the bridge into Phase 4.","notes":"","streaming":"Disney+","tags":["spider-man","mysterio"],"releaseDate":"2019-07-02","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":58,"curatedOrder":23},{"status":"need-to-watch","id":"wandavision","title":"WandaVision","year":2021,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":270,"why":["The MCU's first Disney+ series and a formal introduction to Phase 4.","Directly sets up a major Phase 4 film."],"synopsis":"Wanda Maximoff and Vision try to build a quiet suburban life, but reality is not what it seems.","reqBefore":["avengers-endgame"],"recBefore":[],"leadsInto":["doctor-strange-multiverse-of-madness"],"introduces":["Agatha Harkness","Monica Rambeau"],"reason":"Essential setup for Wanda's arc in Doctor Strange 2.","notes":"9 episodes.","streaming":"Disney+","tags":["scarlet witch","vision","agatha"],"releaseDate":"2021-01-15","productionStatus":"released","releaseWindow":null,"timelineStart":2023,"timelineEnd":2023,"timelineLabel":"2023","timelineSort":2023,"originalReleaseOrder":60,"curatedOrder":24,"runtimeNote":"Approx. total across 9 episodes (~30 min each)"},{"status":"need-to-watch","id":"falcon-winter-soldier","title":"The Falcon and the Winter Soldier","year":2021,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":300,"why":["Follows up on the Captain America legacy.","Introduces the new Captain America and Power Broker plotlines."],"synopsis":"Sam Wilson and Bucky Barnes team up on a global adventure that tests their abilities and their patience with each other.","reqBefore":["avengers-endgame"],"recBefore":["captain-america-winter-soldier","captain-america-civil-war"],"leadsInto":["captain-america-brave-new-world"],"introduces":["John Walker","Sharon Carter (revisited)"],"reason":"Continues Sam and Bucky's arcs after Endgame.","notes":"6 episodes.","streaming":"Disney+","tags":["falcon","winter soldier","captain america"],"releaseDate":"2021-03-19","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":61,"curatedOrder":25,"runtimeNote":"Approx. total across 6 episodes (~50 min each)"},{"status":"need-to-watch","id":"loki-s1","title":"Loki (Season 1)","year":2021,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":300,"why":["Introduces the TVA and formally opens the multiverse arc.","Sets up the saga-defining villain thread."],"synopsis":"After stealing the Tesseract, a variant of Loki is captured by a mysterious agency that polices time itself.","reqBefore":["avengers-endgame"],"recBefore":[],"leadsInto":["doctor-strange-multiverse-of-madness","loki-s2"],"introduces":["The TVA","Sylvie","the concept of a Multiverse of variants"],"reason":"Introduces the multiverse machinery that the rest of the saga depends on.","notes":"6 episodes.","streaming":"Disney+","tags":["loki","tva","multiverse"],"releaseDate":"2021-06-09","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Outside normal time — the TVA exists at \"the end of time,\" unstuck from the linear timeline","timelineSort":2012.4,"originalReleaseOrder":62,"curatedOrder":26,"runtimeNote":"Approx. total across 6 episodes (~50 min each)"},{"status":"need-to-watch","id":"black-widow","title":"Black Widow","year":2021,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":134,"why":["A send-off for Natasha Romanoff.","Introduces Yelena Belova, a major Phase 5 figure."],"synopsis":"Natasha Romanoff confronts her past as a spy and the broken relationships left in her wake.","reqBefore":["captain-america-civil-war"],"recBefore":[],"leadsInto":["hawkeye"],"introduces":["Yelena Belova"],"reason":"A flashback-set film, watched here for release-order pacing.","notes":"","streaming":"Disney+","tags":["black widow","yelena belova"],"releaseDate":"2021-07-09","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":63,"curatedOrder":27},{"status":"need-to-watch","id":"what-if-s1","title":"What If...? (Season 1)","year":2021,"universe":"MCU","category":"Animation","phase":"Phase 4","saga":"Multiverse Saga","importance":"Completionist","skip":"Yes","runtime":220,"why":["Explores alternate timelines using the multiverse concept from Loki."],"synopsis":"The Watcher narrates key MCU moments unfolding very differently across the multiverse.","reqBefore":[],"recBefore":["loki-s1"],"leadsInto":["what-if-s2"],"introduces":["The Watcher"],"reason":"Fun but non-essential; skippable without losing the main plot thread.","notes":"9 episodes.","streaming":"Disney+","tags":["watcher","multiverse","animation"],"releaseDate":"2021-08-11","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Non-canon alternate timelines — each episode branches off a different point and does not share one placement","timelineSort":null,"originalReleaseOrder":64,"curatedOrder":28},{"status":"need-to-watch","id":"shang-chi","title":"Shang-Chi and the Legend of the Ten Rings","year":2021,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":132,"why":["Introduces a hero and organization referenced later in the saga."],"synopsis":"A martial artist is drawn back into his family's secret criminal organization when his past catches up to him.","reqBefore":[],"recBefore":[],"leadsInto":["avengers-doomsday"],"introduces":["Shang-Chi","the Ten Rings","Wenwu"],"reason":"Standalone; watch before Doomsday given the character's growing role.","notes":"","streaming":"Disney+","tags":["shang-chi","ten rings"],"releaseDate":"2021-09-03","productionStatus":"released","releaseWindow":null,"timelineStart":2021,"timelineEnd":2021,"timelineLabel":"2021","timelineSort":2021,"originalReleaseOrder":65,"curatedOrder":29},{"status":"need-to-watch","id":"eternals","title":"Eternals","year":2021,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Optional","skip":"Mostly","runtime":157,"why":["Expands MCU cosmology with ancient, god-like beings."],"synopsis":"A team of immortal heroes emerges from hiding to protect Earth from their evil counterparts, the Deviants.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["The Eternals","the Celestials"],"reason":"Standalone cosmic lore; can be watched any time in Phase 4.","notes":"","streaming":"Disney+","tags":["eternals","celestials"],"releaseDate":"2021-11-05","productionStatus":"released","releaseWindow":null,"timelineStart":-3000,"timelineEnd":2021,"timelineLabel":"The Eternals have existed on Earth since ~3000 BCE; climax in 2021","timelineSort":2021,"originalReleaseOrder":67,"curatedOrder":30},{"status":"need-to-watch","id":"hawkeye","title":"Hawkeye","year":2021,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":300,"why":["Introduces Kate Bishop and reintroduces Wilson Fisk / Kingpin.","Sets up the Echo storyline."],"synopsis":"Clint Barton teams up with a young archer to take down a criminal conspiracy just before the holidays.","reqBefore":["avengers-endgame"],"recBefore":["black-widow"],"leadsInto":["echo"],"introduces":["Kate Bishop","Maya Lopez / Echo","Wilson Fisk / Kingpin (MCU)"],"reason":"Directly sets up Echo and reintroduces Kingpin ahead of Daredevil: Born Again.","notes":"6 episodes.","streaming":"Disney+","tags":["hawkeye","kate bishop","kingpin","echo"],"releaseDate":"2021-11-24","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":68,"curatedOrder":31,"runtimeNote":"Approx. total across 6 episodes (~50 min each)"},{"status":"need-to-watch","id":"sm-2002","title":"Spider-Man","year":2002,"universe":"Sony (Raimi)","category":"Movie","phase":"Legacy","saga":"Raimi Trilogy","importance":"Recommended","skip":"Mostly","runtime":121,"why":["The version of Spider-Man that redefined the genre.","Directly relevant to a major MCU multiverse event."],"synopsis":"Bitten by a genetically altered spider, Peter Parker gains extraordinary abilities and learns what it means to be a hero.","reqBefore":[],"recBefore":[],"leadsInto":["sm2-2004"],"introduces":["Tobey Maguire's Peter Parker","Green Goblin"],"reason":"Placed here — before No Way Home — so its returning characters land with full impact.","notes":"","streaming":"Rental/Purchase","tags":["spider-man","tobey maguire","green goblin"],"releaseDate":"2002-05-03","productionStatus":"released","releaseWindow":null,"timelineStart":2002,"timelineEnd":2002,"timelineLabel":"2002","timelineSort":2002,"originalReleaseOrder":2,"curatedOrder":32},{"status":"need-to-watch","id":"sm2-2004","title":"Spider-Man 2","year":2004,"universe":"Sony (Raimi)","category":"Movie","phase":"Legacy","saga":"Raimi Trilogy","importance":"Recommended","skip":"Mostly","runtime":127,"why":["Widely regarded as one of the best superhero sequels ever made."],"synopsis":"Peter Parker struggles to balance his personal life with his responsibilities as Spider-Man while a brilliant scientist turns to villainy.","reqBefore":["sm-2002"],"recBefore":[],"leadsInto":["sm3-2007"],"introduces":["Doctor Octopus"],"reason":"Continues the trilogy ahead of the multiverse crossover.","notes":"","streaming":"Rental/Purchase","tags":["spider-man","doc ock"],"releaseDate":"2004-06-30","productionStatus":"released","releaseWindow":null,"timelineStart":2004,"timelineEnd":2004,"timelineLabel":"2004","timelineSort":2004,"originalReleaseOrder":4,"curatedOrder":33},{"status":"need-to-watch","id":"sm3-2007","title":"Spider-Man 3","year":2007,"universe":"Sony (Raimi)","category":"Movie","phase":"Legacy","saga":"Raimi Trilogy","importance":"Recommended","skip":"Mostly","runtime":139,"why":["Completes Tobey Maguire's trilogy arc before the multiverse crossover."],"synopsis":"Peter Parker faces new enemies and inner darkness as forces from his past collide with his present.","reqBefore":["sm2-2004"],"recBefore":[],"leadsInto":["spider-man-no-way-home"],"introduces":["Sandman","Venom (Raimi version)"],"reason":"Rounds out the trilogy directly before it becomes relevant again.","notes":"","streaming":"Rental/Purchase","tags":["spider-man","sandman","venom"],"releaseDate":"2007-05-04","productionStatus":"released","releaseWindow":null,"timelineStart":2007,"timelineEnd":2007,"timelineLabel":"2007","timelineSort":2007,"originalReleaseOrder":7,"curatedOrder":34},{"status":"need-to-watch","id":"tasm-1","title":"The Amazing Spider-Man","year":2012,"universe":"Sony (ASM)","category":"Movie","phase":"Legacy","saga":"Amazing Spider-Man Duology","importance":"Recommended","skip":"Mostly","runtime":136,"why":["A different take on Peter Parker's origin, directly relevant to a later multiverse event."],"synopsis":"A new Peter Parker uncovers a hidden legacy while investigating his parents' disappearance.","reqBefore":[],"recBefore":[],"leadsInto":["tasm-2"],"introduces":["Andrew Garfield's Peter Parker","Gwen Stacy"],"reason":"Second Spider-Man continuity, placed here for the same multiverse payoff.","notes":"","streaming":"Netflix","tags":["spider-man","andrew garfield","gwen stacy"],"releaseDate":"2012-07-03","productionStatus":"released","releaseWindow":null,"timelineStart":2012,"timelineEnd":2012,"timelineLabel":"2012","timelineSort":2012,"originalReleaseOrder":17,"curatedOrder":35},{"status":"need-to-watch","id":"tasm-2","title":"The Amazing Spider-Man 2","year":2014,"universe":"Sony (ASM)","category":"Movie","phase":"Legacy","saga":"Amazing Spider-Man Duology","importance":"Recommended","skip":"Mostly","runtime":142,"why":["Completes the second Spider-Man continuity before its crossover appearance."],"synopsis":"Peter Parker juggles his personal happiness with the escalating threats posed by old friends turned enemies.","reqBefore":["tasm-1"],"recBefore":[],"leadsInto":["spider-man-no-way-home"],"introduces":["Electro"],"reason":"Final chapter before the multiverse crossover pays these two films off.","notes":"","streaming":"Netflix","tags":["spider-man","electro","gwen stacy"],"releaseDate":"2014-05-02","productionStatus":"released","releaseWindow":null,"timelineStart":2014,"timelineEnd":2014,"timelineLabel":"2014","timelineSort":2014,"originalReleaseOrder":22,"curatedOrder":36},{"status":"need-to-watch","id":"into-spider-verse","title":"Spider-Man: Into the Spider-Verse","year":2018,"universe":"Sony (Animated)","category":"Animation","phase":"Legacy","saga":"Spider-Verse Trilogy","importance":"Recommended","skip":"Mostly","runtime":117,"why":["An Oscar-winning reinvention of Spider-Man through animation.","Introduces the wider Spider-Verse concept of infinite Spider-heroes."],"synopsis":"Teenager Miles Morales becomes a new Spider-Man and must team up with alternate-universe counterparts to save his city.","reqBefore":[],"recBefore":[],"leadsInto":["across-spider-verse"],"introduces":["Miles Morales","the wider Spider-Verse concept"],"reason":"A separate animated continuity — placed alongside the other Spider-Man films for a full multiverse-prep experience.","notes":"","streaming":"Netflix","tags":["miles morales","spider-verse","animation"],"releaseDate":"2018-12-14","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":52,"curatedOrder":37},{"status":"need-to-watch","id":"spider-man-no-way-home","title":"Spider-Man: No Way Home","year":2021,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":148,"why":["A landmark multiverse crossover event for Spider-Man.","Directly sets up the next Doctor Strange film."],"synopsis":"When a spell to make the world forget his identity goes wrong, Peter Parker must contend with visitors from other realities.","reqBefore":["spider-man-far-from-home","spider-man-homecoming"],"recBefore":["sm-2002","sm2-2004","sm3-2007","tasm-1","tasm-2"],"leadsInto":["doctor-strange-multiverse-of-madness"],"introduces":[],"reason":"Curated exception: watched after all five legacy Spider-Man films so every returning face lands at full impact.","notes":"","streaming":"Disney+","tags":["spider-man","doctor strange","multiverse"],"releaseDate":"2021-12-17","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024, briefly crossing into other realities","timelineSort":2024,"originalReleaseOrder":69,"curatedOrder":38},{"status":"need-to-watch","id":"venom-2018","title":"Venom","year":2018,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":112,"why":["A separate Sony continuity centered on the symbiote."],"synopsis":"Investigative journalist Eddie Brock bonds with an alien symbiote that grants him violent superpowers.","reqBefore":[],"recBefore":[],"leadsInto":["venom-2"],"introduces":["Eddie Brock / Venom"],"reason":"Optional side continuity, loosely connected via a later multiverse post-credit tease.","notes":"","streaming":"Netflix","tags":["venom","eddie brock"],"releaseDate":"2018-10-05","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":50,"curatedOrder":39},{"status":"need-to-watch","id":"venom-2","title":"Venom: Let There Be Carnage","year":2021,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":97,"why":["Its ending directly teases a link to the wider multiverse."],"synopsis":"Eddie Brock and Venom face a new, deadlier symbiote threat while their own volatile partnership is tested.","reqBefore":["venom-2018"],"recBefore":[],"leadsInto":["venom-last-dance"],"introduces":["Carnage"],"reason":"Placed after No Way Home since its final scene reacts to that film's multiverse events.","notes":"","streaming":"Netflix","tags":["venom","carnage"],"releaseDate":"2021-10-01","productionStatus":"released","releaseWindow":null,"timelineStart":2021,"timelineEnd":2021,"timelineLabel":"2021","timelineSort":2021,"originalReleaseOrder":66,"curatedOrder":40},{"status":"need-to-watch","id":"morbius","title":"Morbius","year":2022,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":104,"why":["A biochemist gains vampire-like abilities in this loosely-connected Sony universe entry."],"synopsis":"A brilliant but ailing scientist attempts to cure himself with disastrous, blood-thirsty side effects.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Michael Morbius"],"reason":"Fully standalone — watch any time or skip entirely.","notes":"","streaming":"Netflix","tags":["morbius","vampire"],"releaseDate":"2022-04-01","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":71,"curatedOrder":41},{"status":"need-to-watch","id":"moon-knight","title":"Moon Knight","year":2022,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Optional","skip":"Yes","runtime":300,"why":["A self-contained street-level story with Egyptian mythology."],"synopsis":"A man with dissociative identity disorder becomes the vessel of an ancient Egyptian god.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Marc Spector / Moon Knight","Khonshu"],"reason":"Standalone; does not connect to other MCU threads yet.","notes":"6 episodes.","streaming":"Disney+","tags":["moon knight","khonshu"],"releaseDate":"2022-03-30","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":70,"curatedOrder":42,"runtimeNote":"Approx. total across 6 episodes (~50 min each)"},{"status":"need-to-watch","id":"doctor-strange-multiverse-of-madness","title":"Doctor Strange in the Multiverse of Madness","year":2022,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":126,"why":["A direct continuation of both WandaVision and No Way Home.","Deepens the multiverse mechanics of the saga."],"synopsis":"Doctor Strange journeys through the multiverse with a new ally to confront a threat too powerful for one universe to handle.","reqBefore":["wandavision","spider-man-no-way-home"],"recBefore":["loki-s1"],"leadsInto":[],"introduces":["America Chavez"],"reason":"Requires WandaVision and No Way Home to make full emotional and narrative sense.","notes":"","streaming":"Disney+","tags":["doctor strange","scarlet witch","multiverse"],"releaseDate":"2022-05-06","productionStatus":"released","releaseWindow":null,"timelineStart":2023,"timelineEnd":2023,"timelineLabel":"2023, crossing into other universes on the way","timelineSort":2023,"originalReleaseOrder":72,"curatedOrder":43},{"status":"need-to-watch","id":"ms-marvel","title":"Ms. Marvel","year":2022,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":270,"why":["Introduces a hero who becomes part of the next generation of Avengers."],"synopsis":"A New Jersey teenager and superfan of the Avengers discovers she has extraordinary powers of her own.","reqBefore":[],"recBefore":[],"leadsInto":["the-marvels"],"introduces":["Kamala Khan / Ms. Marvel"],"reason":"Sets up her role in The Marvels.","notes":"6 episodes.","streaming":"Disney+","tags":["ms marvel","kamala khan"],"releaseDate":"2022-06-08","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":73,"curatedOrder":44,"runtimeNote":"Approx. total across 6 episodes (~45 min each)"},{"status":"need-to-watch","id":"thor-love-and-thunder","title":"Thor: Love and Thunder","year":2022,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":119,"why":["Continues Thor's journey after Endgame and the Guardians."],"synopsis":"Thor seeks inner peace, but a galactic killer forces him back into action alongside old and new allies.","reqBefore":["thor-ragnarok","avengers-endgame"],"recBefore":[],"leadsInto":[],"introduces":["Jane Foster (returning as a hero)","Gorr"],"reason":"Direct sequel following Thor's post-Endgame arc.","notes":"","streaming":"Disney+","tags":["thor","jane foster","gorr"],"releaseDate":"2022-07-08","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":74,"curatedOrder":45},{"status":"need-to-watch","id":"she-hulk","title":"She-Hulk: Attorney at Law","year":2022,"universe":"MCU","category":"Series","phase":"Phase 4","saga":"Multiverse Saga","importance":"Optional","skip":"Mostly","runtime":270,"why":["A workplace-comedy take on the MCU with a fourth-wall-breaking style."],"synopsis":"Attorney Jennifer Walters navigates life and superhero business after gaining her own Hulk-like powers.","reqBefore":[],"recBefore":["incredible-hulk"],"leadsInto":[],"introduces":["Jennifer Walters / She-Hulk"],"reason":"Mostly standalone comedic side story.","notes":"9 episodes.","streaming":"Disney+","tags":["she-hulk","jennifer walters"],"releaseDate":"2022-08-18","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":76,"curatedOrder":46,"runtimeNote":"Approx. total across 9 episodes (~30 min each)"},{"status":"need-to-watch","id":"werewolf-by-night","title":"Werewolf by Night","year":2022,"universe":"MCU","category":"Special","phase":"Phase 4","saga":"Multiverse Saga","importance":"Optional","skip":"Yes","runtime":53,"why":["A moody, black-and-white horror special showcasing lesser-known Marvel monster hunters."],"synopsis":"A secret cadre of monster hunters competes in a deadly ritual hunt for a mysterious relic.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Jack Russell / Werewolf by Night","Man-Thing"],"reason":"Fully standalone Halloween special.","notes":"Special Presentation, ~53 min.","streaming":"Disney+","tags":["werewolf","man-thing","horror"],"releaseDate":"2022-10-07","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":77,"curatedOrder":47},{"status":"need-to-watch","id":"black-panther-wakanda-forever","title":"Black Panther: Wakanda Forever","year":2022,"universe":"MCU","category":"Movie","phase":"Phase 4","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":161,"why":["A powerful continuation of the Black Panther legacy.","Introduces a major new nation and antagonist force."],"synopsis":"The people of Wakanda fight to protect their nation from world powers in the wake of a great loss, while a new threat emerges from the deep sea.","reqBefore":["black-panther"],"recBefore":[],"leadsInto":["avengers-doomsday"],"introduces":["Namor","Riri Williams / Ironheart"],"reason":"Direct sequel; sets up Ironheart's solo series.","notes":"","streaming":"Disney+","tags":["black panther","namor","ironheart"],"releaseDate":"2022-11-11","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":78,"curatedOrder":48},{"status":"need-to-watch","id":"guardians-holiday-special","title":"The Guardians of the Galaxy Holiday Special","year":2022,"universe":"MCU","category":"Special","phase":"Phase 4","saga":"Multiverse Saga","importance":"Optional","skip":"Yes","runtime":44,"why":["A short, heartfelt holiday-themed side story for the Guardians."],"synopsis":"The Guardians set out to give Peter Quill the perfect Earth Christmas present.","reqBefore":["guardians-vol-2"],"recBefore":[],"leadsInto":["guardians-vol-3"],"introduces":[],"reason":"A fun bridge before the Guardians' final chapter.","notes":"Special Presentation, ~44 min.","streaming":"Disney+","tags":["guardians","christmas"],"releaseDate":"2022-11-25","productionStatus":"released","releaseWindow":null,"timelineStart":2022,"timelineEnd":2022,"timelineLabel":"2022","timelineSort":2022,"originalReleaseOrder":79,"curatedOrder":49},{"status":"need-to-watch","id":"antman-quantumania","title":"Ant-Man and the Wasp: Quantumania","year":2023,"universe":"MCU","category":"Movie","phase":"Phase 5","saga":"Multiverse Saga","importance":"Recommended","skip":"No","runtime":125,"why":["Opens Phase 5 by expanding the Quantum Realm.","Introduces the saga's next major antagonist."],"synopsis":"The Lang-Van Dyne family is pulled into the Quantum Realm, where they confront a powerful being who rules there.","reqBefore":["ant-man-wasp"],"recBefore":[],"leadsInto":["loki-s2","avengers-doomsday"],"introduces":["Kang the Conqueror (this variant)"],"reason":"Formally opens the next chapter of the saga's central threat.","notes":"","streaming":"Disney+","tags":["ant-man","kang","quantum realm"],"releaseDate":"2023-02-17","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":80,"curatedOrder":51},{"status":"need-to-watch","id":"guardians-vol-3","title":"Guardians of the Galaxy Vol. 3","year":2023,"universe":"MCU","category":"Movie","phase":"Phase 5","saga":"Multiverse Saga","importance":"Recommended","skip":"No","runtime":150,"why":["A satisfying send-off for the original Guardians team."],"synopsis":"The Guardians must protect one of their own from a dangerous, all-powerful figure from Rocket's past.","reqBefore":["guardians-vol-2"],"recBefore":["guardians-holiday-special"],"leadsInto":[],"introduces":["the High Evolutionary"],"reason":"Emotional conclusion to the original Guardians trilogy.","notes":"","streaming":"Disney+","tags":["guardians","rocket"],"releaseDate":"2023-05-05","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":81,"curatedOrder":52},{"status":"need-to-watch","id":"secret-invasion","title":"Secret Invasion","year":2023,"universe":"MCU","category":"Series","phase":"Phase 5","saga":"Multiverse Saga","importance":"Optional","skip":"Yes","runtime":270,"why":["A spy-thriller centered on Nick Fury and a Skrull infiltration plot."],"synopsis":"Nick Fury discovers a faction of shapeshifting Skrulls has spent years secretly infiltrating Earth.","reqBefore":["captain-marvel"],"recBefore":[],"leadsInto":[],"introduces":["Gravik"],"reason":"Largely self-contained espionage side plot.","notes":"6 episodes.","streaming":"Disney+","tags":["nick fury","skrulls"],"releaseDate":"2023-06-21","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":83,"curatedOrder":54,"runtimeNote":"Approx. total across 6 episodes (~45 min each)"},{"status":"need-to-watch","id":"across-spider-verse","title":"Spider-Man: Across the Spider-Verse","year":2023,"universe":"Sony (Animated)","category":"Animation","phase":"Legacy","saga":"Spider-Verse Trilogy","importance":"Recommended","skip":"Mostly","runtime":140,"why":["Expands the Spider-Verse concept to a much larger scale.","Sets up the trilogy's finale."],"synopsis":"Miles Morales journeys across the multiverse to team up with a collective of Spider-heroes, but a clash over his very existence puts everything at risk.","reqBefore":["into-spider-verse"],"recBefore":[],"leadsInto":["beyond-spider-verse"],"introduces":["Spider-Society"],"reason":"Direct sequel released after No Way Home, watched here to preserve that order.","notes":"","streaming":"Netflix","tags":["miles morales","spider-verse"],"releaseDate":"2023-06-02","productionStatus":"released","releaseWindow":null,"timelineStart":2023,"timelineEnd":2023,"timelineLabel":"2023","timelineSort":2023,"originalReleaseOrder":82,"curatedOrder":55},{"status":"need-to-watch","id":"loki-s2","title":"Loki (Season 2)","year":2023,"universe":"MCU","category":"Series","phase":"Phase 5","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":300,"why":["Concludes the TVA storyline and reshapes the multiverse's rules going forward."],"synopsis":"Loki must fight to save the TVA and the flow of time itself after the events of Season 1.","reqBefore":["loki-s1"],"recBefore":["antman-quantumania"],"leadsInto":["avengers-doomsday"],"introduces":[],"reason":"The essential conclusion of the multiverse-machinery storyline started in Season 1.","notes":"6 episodes.","streaming":"Disney+","tags":["loki","tva"],"releaseDate":"2023-10-06","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Outside normal time — direct continuation of Loki Season 1’s TVA setting","timelineSort":2012.5,"originalReleaseOrder":85,"curatedOrder":56,"runtimeNote":"Approx. total across 6 episodes (~50 min each)"},{"status":"need-to-watch","id":"what-if-s2","title":"What If...? (Season 2)","year":2023,"universe":"MCU","category":"Animation","phase":"Phase 5","saga":"Multiverse Saga","importance":"Completionist","skip":"Yes","runtime":220,"why":["More alternate-universe stories in the animated anthology format."],"synopsis":"The Watcher returns to narrate further \"what if\" scenarios across the multiverse.","reqBefore":["what-if-s1"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Optional anthology continuation.","notes":"9 episodes.","streaming":"Disney+","tags":["watcher","multiverse","animation"],"releaseDate":"2023-12-22","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Non-canon alternate timelines — no fixed placement","timelineSort":null,"originalReleaseOrder":87,"curatedOrder":57},{"status":"need-to-watch","id":"the-marvels","title":"The Marvels","year":2023,"universe":"MCU","category":"Movie","phase":"Phase 5","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":105,"why":["Unites three separate heroes introduced across film and TV."],"synopsis":"Carol Danvers, Kamala Khan, and Monica Rambeau find their powers linked, forcing them to work as a team.","reqBefore":["captain-marvel","ms-marvel"],"recBefore":["wandavision"],"leadsInto":[],"introduces":[],"reason":"Pays off Ms. Marvel and Monica Rambeau's earlier introductions.","notes":"","streaming":"Disney+","tags":["captain marvel","ms marvel","monica rambeau"],"releaseDate":"2023-11-10","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":86,"curatedOrder":58},{"status":"need-to-watch","id":"dd-netflix-s1","title":"Daredevil (Season 1)","year":2015,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":650,"why":["The gritty, street-level series that launched the Netflix Marvel universe.","Direct predecessor to Daredevil: Born Again."],"synopsis":"By day, Matt Murdock is a blind lawyer in Hell's Kitchen; by night, he fights crime as a masked vigilante.","reqBefore":[],"recBefore":[],"leadsInto":["dd-netflix-s2"],"introduces":["Matt Murdock / Daredevil","Wilson Fisk / Kingpin (Netflix)"],"reason":"Foundational for understanding Daredevil and Kingpin before their MCU return.","notes":"13 episodes.","streaming":"Disney+","tags":["daredevil","kingpin"],"releaseDate":"2015-04-10","productionStatus":"released","releaseWindow":null,"timelineStart":2015,"timelineEnd":2015,"timelineLabel":"2015","timelineSort":2015,"originalReleaseOrder":25,"curatedOrder":59,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"dd-netflix-s2","title":"Daredevil (Season 2)","year":2016,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":650,"why":["Introduces the Punisher and Elektra into the Netflix universe."],"synopsis":"Matt Murdock's life grows more complicated with the arrival of a brutal vigilante and a figure from his past.","reqBefore":["dd-netflix-s1"],"recBefore":[],"leadsInto":["punisher-s1","defenders"],"introduces":["Frank Castle / Punisher","Elektra"],"reason":"Direct sequel; sets up the Punisher's solo series.","notes":"13 episodes.","streaming":"Disney+","tags":["daredevil","punisher","elektra"],"releaseDate":"2016-03-18","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":31,"curatedOrder":61,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"jessica-jones-s1","title":"Jessica Jones (Season 1)","year":2015,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":650,"why":["A hard-edged noir take on a super-powered private investigator."],"synopsis":"A private investigator with superhuman strength is drawn into a dangerous case involving a man who can control minds.","reqBefore":[],"recBefore":[],"leadsInto":["defenders"],"introduces":["Jessica Jones","Luke Cage (Netflix)","Kilgrave"],"reason":"Introduces Luke Cage ahead of his own series.","notes":"13 episodes.","streaming":"Disney+","tags":["jessica jones","luke cage","kilgrave"],"releaseDate":"2015-11-20","productionStatus":"released","releaseWindow":null,"timelineStart":2015,"timelineEnd":2015,"timelineLabel":"2015","timelineSort":2015,"originalReleaseOrder":29,"curatedOrder":60,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"luke-cage-s1","title":"Luke Cage (Season 1)","year":2016,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":650,"why":["A bulletproof hero defends Harlem in this Netflix-era standout."],"synopsis":"A wrongly convicted man with unbreakable skin and super strength becomes a reluctant hero for his neighborhood.","reqBefore":["jessica-jones-s1"],"recBefore":[],"leadsInto":["defenders"],"introduces":[],"reason":"Continues the Netflix universe ahead of the team-up event.","notes":"13 episodes.","streaming":"Disney+","tags":["luke cage","harlem"],"releaseDate":"2016-09-30","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":34,"curatedOrder":62,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"dd-netflix-s3","title":"Daredevil (Season 3)","year":2018,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":650,"why":["Widely regarded as the best season of the Netflix run, with Kingpin returning as the central threat."],"synopsis":"Matt Murdock, presumed dead, must rebuild himself while Wilson Fisk manipulates his way back to power.","reqBefore":["dd-netflix-s2","defenders"],"recBefore":[],"leadsInto":["punisher-s2"],"introduces":["Sister Maggie"],"reason":"Direct continuation after the Defenders team-up.","notes":"13 episodes.","streaming":"Disney+","tags":["daredevil","kingpin"],"releaseDate":"2018-10-19","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":51,"curatedOrder":69,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"iron-fist-s1","title":"Iron Fist (Season 1)","year":2017,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["Completes the roster of heroes before their team-up in The Defenders."],"synopsis":"A presumed-dead heir returns to New York with mystical martial-arts powers to reclaim his family's company.","reqBefore":[],"recBefore":[],"leadsInto":["defenders"],"introduces":["Danny Rand / Iron Fist"],"reason":"The weakest-received entry, but needed for the Defenders team-up.","notes":"13 episodes.","streaming":"Disney+","tags":["iron fist","danny rand"],"releaseDate":"2017-03-17","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2017,"timelineLabel":"2017","timelineSort":2017,"originalReleaseOrder":37,"curatedOrder":63,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"defenders","title":"The Defenders","year":2017,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Recommended","skip":"Mostly","runtime":400,"why":["The team-up event for the four Netflix heroes."],"synopsis":"Daredevil, Jessica Jones, Luke Cage, and Iron Fist reluctantly team up against a common enemy threatening New York.","reqBefore":["dd-netflix-s2","jessica-jones-s1","luke-cage-s1","iron-fist-s1"],"recBefore":[],"leadsInto":["dd-netflix-s3","luke-cage-s2"],"introduces":[],"reason":"Requires all four solo Netflix heroes to have been introduced first.","notes":"8 episodes.","streaming":"Disney+","tags":["defenders","daredevil","jessica jones","luke cage","iron fist"],"releaseDate":"2017-08-18","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2017,"timelineLabel":"2017","timelineSort":2017,"originalReleaseOrder":40,"curatedOrder":64,"runtimeNote":"Approx. total across 8 episodes (~50 min each)"},{"status":"need-to-watch","id":"luke-cage-s2","title":"Luke Cage (Season 2)","year":2018,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["Continues Luke Cage's solo storyline after the team-up."],"synopsis":"Luke Cage faces a new criminal threat looking to control Harlem in his absence.","reqBefore":["luke-cage-s1"],"recBefore":["defenders"],"leadsInto":[],"introduces":[],"reason":"Direct sequel to the character's first season.","notes":"13 episodes.","streaming":"Disney+","tags":["luke cage","harlem"],"releaseDate":"2018-06-22","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":47,"curatedOrder":67,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"iron-fist-s2","title":"Iron Fist (Season 2)","year":2018,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":500,"why":["Concludes Danny Rand's arc heading into Jessica Jones' final season."],"synopsis":"Danny Rand faces a new rival for the mantle of the Iron Fist while trying to protect his city.","reqBefore":["iron-fist-s1"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct sequel; fully optional.","notes":"10 episodes.","streaming":"Disney+","tags":["iron fist"],"releaseDate":"2018-09-07","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":49,"curatedOrder":68,"runtimeNote":"Approx. total across 10 episodes (~50 min each)"},{"status":"need-to-watch","id":"jessica-jones-s2","title":"Jessica Jones (Season 2)","year":2018,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["Digs into Jessica Jones' origin and family history."],"synopsis":"Jessica Jones investigates the source of her own powers while confronting new personal threats.","reqBefore":["jessica-jones-s1"],"recBefore":[],"leadsInto":["jessica-jones-s3"],"introduces":[],"reason":"Direct sequel.","notes":"13 episodes.","streaming":"Disney+","tags":["jessica jones"],"releaseDate":"2018-03-08","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":44,"curatedOrder":66,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"punisher-s1","title":"The Punisher (Season 1)","year":2017,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["A brutal, war-drama-tinged spin-off for Frank Castle."],"synopsis":"Frank Castle wages a one-man war against the criminal and military conspiracies responsible for his family's death.","reqBefore":[],"recBefore":["dd-netflix-s2"],"leadsInto":["punisher-s2"],"introduces":[],"reason":"Spin-off of Frank Castle's Daredevil Season 2 introduction.","notes":"13 episodes.","streaming":"Disney+","tags":["punisher","frank castle"],"releaseDate":"2017-11-17","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2017,"timelineLabel":"2017","timelineSort":2017,"originalReleaseOrder":42,"curatedOrder":65,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"jessica-jones-s3","title":"Jessica Jones (Season 3)","year":2019,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["The final season of the Netflix Marvel era."],"synopsis":"Jessica Jones confronts a killer with no powers at all, forcing her to rely purely on her detective instincts.","reqBefore":["jessica-jones-s2"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Closing chapter of the Netflix saga.","notes":"13 episodes.","streaming":"Disney+","tags":["jessica jones"],"releaseDate":"2019-06-14","productionStatus":"released","releaseWindow":null,"timelineStart":2019,"timelineEnd":2019,"timelineLabel":"2019","timelineSort":2019,"originalReleaseOrder":57,"curatedOrder":71,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"punisher-s2","title":"The Punisher (Season 2)","year":2019,"universe":"Netflix","category":"Series","phase":"Legacy","saga":"Defenders Saga","importance":"Completionist","skip":"Yes","runtime":650,"why":["Concludes Frank Castle's Netflix-era arc."],"synopsis":"Frank Castle tries to live a quieter life, but his past — and a new threat — pull him back into violence.","reqBefore":["punisher-s1"],"recBefore":["dd-netflix-s3"],"leadsInto":[],"introduces":[],"reason":"Final Netflix-era entry for the character before his MCU return.","notes":"13 episodes.","streaming":"Disney+","tags":["punisher"],"releaseDate":"2019-01-18","productionStatus":"released","releaseWindow":null,"timelineStart":2019,"timelineEnd":2019,"timelineLabel":"2019","timelineSort":2019,"originalReleaseOrder":53,"curatedOrder":70,"runtimeNote":"Approx. total across 13 episodes (~50 min each)"},{"status":"need-to-watch","id":"echo","title":"Echo","year":2024,"universe":"MCU","category":"Series","phase":"Phase 5","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":270,"why":["Bridges the Netflix-era Kingpin into the mainline MCU.","Sets up Daredevil: Born Again."],"synopsis":"Maya Lopez returns to her Indigenous community to confront her past after a fallout with Wilson Fisk.","reqBefore":["hawkeye"],"recBefore":["dd-netflix-s3"],"leadsInto":["daredevil-born-again-s1"],"introduces":[],"reason":"The direct link between the Netflix-era Kingpin and his MCU return.","notes":"5 episodes.","streaming":"Disney+","tags":["echo","maya lopez","kingpin"],"releaseDate":"2024-01-09","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":88,"curatedOrder":72,"runtimeNote":"Approx. total across 5 episodes (~54 min each)"},{"status":"need-to-watch","id":"xmen97-s1","title":"X-Men '97 (Season 1)","year":2024,"universe":"Legacy (X-Men Animated Continuity)","category":"Animation","phase":"Legacy","saga":"X-Men Animated Continuity","importance":"Completionist","skip":"Mostly","runtime":270,"why":["A direct continuation of the beloved 1990s animated series.","Ties the animated X-Men into the wider multiverse saga."],"synopsis":"The X-Men carry on Charles Xavier's dream in the wake of a shocking tragedy that reshapes their team.","reqBefore":[],"recBefore":[],"leadsInto":["xmen97-s2"],"introduces":["this continuity's X-Men roster"],"reason":"A beloved standalone animated revival with growing ties to the live-action multiverse.","notes":"10 episodes.","streaming":"Disney+","tags":["x-men","animation","wolverine","storm"],"releaseDate":"2024-03-20","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Separate animated continuity (X-Men: The Animated Series universe) — not on the MCU timeline","timelineSort":null,"originalReleaseOrder":90,"curatedOrder":73},{"status":"need-to-watch","id":"xmen-2000","title":"X-Men","year":2000,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Recommended","skip":"Mostly","runtime":104,"why":["The film that kicked off modern superhero cinema.","Foundational for the mutant side of Marvel storytelling."],"synopsis":"A team of mutants led by Professor Charles Xavier fights to protect a world that fears and hates them.","reqBefore":[],"recBefore":[],"leadsInto":["x2"],"introduces":["Wolverine","Professor X","Magneto"],"reason":"The origin point of the Fox mutant universe, relevant before Deadpool & Wolverine.","notes":"","streaming":"Disney+","tags":["x-men","wolverine","magneto"],"releaseDate":"2000-07-14","productionStatus":"released","releaseWindow":null,"timelineStart":2000,"timelineEnd":2000,"timelineLabel":"2000","timelineSort":2000,"originalReleaseOrder":1,"curatedOrder":74},{"status":"need-to-watch","id":"x2","title":"X2: X-Men United","year":2003,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Recommended","skip":"Mostly","runtime":134,"why":["Widely considered the best film of the original trilogy."],"synopsis":"The X-Men must join forces with their enemies to stop a military strike aimed at eradicating all mutants.","reqBefore":["xmen-2000"],"recBefore":[],"leadsInto":["xmen-last-stand"],"introduces":["Nightcrawler"],"reason":"Direct sequel.","notes":"","streaming":"Disney+","tags":["x-men","wolverine"],"releaseDate":"2003-05-02","productionStatus":"released","releaseWindow":null,"timelineStart":2003,"timelineEnd":2003,"timelineLabel":"2003","timelineSort":2003,"originalReleaseOrder":3,"curatedOrder":75},{"status":"need-to-watch","id":"xmen-last-stand","title":"X-Men: The Last Stand","year":2006,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Completionist","skip":"Mostly","runtime":104,"why":["Concludes the original trilogy's central conflict."],"synopsis":"A \"cure\" for the mutant gene sparks a war within the mutant community and against humanity.","reqBefore":["x2"],"recBefore":[],"leadsInto":[],"introduces":["Beast (this continuity)"],"reason":"Closes out the original trilogy before the prequel era begins.","notes":"","streaming":"Disney+","tags":["x-men","phoenix"],"releaseDate":"2006-05-26","productionStatus":"released","releaseWindow":null,"timelineStart":2006,"timelineEnd":2006,"timelineLabel":"2006","timelineSort":2006,"originalReleaseOrder":6,"curatedOrder":76},{"status":"need-to-watch","id":"xmen-origins-wolverine","title":"X-Men Origins: Wolverine","year":2009,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Completionist","skip":"Yes","runtime":107,"why":["An origin story for Wolverine's past, later loosely tied to Deadpool's continuity."],"synopsis":"Logan's violent past catches up with him as a shadowy program targets him and other mutants.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Wade Wilson (this continuity)"],"reason":"Skippable, but referenced in later Deadpool jokes.","notes":"","streaming":"Disney+","tags":["wolverine","weapon x"],"releaseDate":"2009-05-01","productionStatus":"released","releaseWindow":null,"timelineStart":1979,"timelineEnd":1979,"timelineLabel":"1979","timelineSort":1979,"originalReleaseOrder":11,"curatedOrder":77},{"status":"need-to-watch","id":"xmen-first-class","title":"X-Men: First Class","year":2011,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Recommended","skip":"Mostly","runtime":132,"why":["A stylish prequel exploring the origins of Professor X and Magneto's friendship."],"synopsis":"A young Charles Xavier and Erik Lehnsherr form the X-Men amid a Cold War-era global crisis.","reqBefore":[],"recBefore":[],"leadsInto":["xmen-days-future-past"],"introduces":["younger Charles Xavier","younger Erik Lehnsherr"],"reason":"Opens the prequel trilogy, best watched in release order.","notes":"","streaming":"Disney+","tags":["x-men","magneto","professor x"],"releaseDate":"2011-06-03","productionStatus":"released","releaseWindow":null,"timelineStart":1962,"timelineEnd":1962,"timelineLabel":"1962","timelineSort":1962,"originalReleaseOrder":14,"curatedOrder":78},{"status":"need-to-watch","id":"the-wolverine","title":"The Wolverine","year":2013,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Optional","skip":"Mostly","runtime":126,"why":["A more introspective, character-driven Wolverine story set in Japan."],"synopsis":"Summoned to Japan, Logan is embroiled in a conflict that forces him to confront his own immortality.","reqBefore":["xmen-origins-wolverine"],"recBefore":[],"leadsInto":["xmen-days-future-past"],"introduces":[],"reason":"Its mid-credits scene leads directly into Days of Future Past.","notes":"","streaming":"Disney+","tags":["wolverine"],"releaseDate":"2013-07-26","productionStatus":"released","releaseWindow":null,"timelineStart":2013,"timelineEnd":2013,"timelineLabel":"2013","timelineSort":2013,"originalReleaseOrder":19,"curatedOrder":79},{"status":"need-to-watch","id":"xmen-days-future-past","title":"X-Men: Days of Future Past","year":2014,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Recommended","skip":"Mostly","runtime":132,"why":["Merges the original and prequel casts into one timeline."],"synopsis":"Wolverine is sent back in time to prevent a dark future where mutants face total extinction.","reqBefore":["xmen-first-class"],"recBefore":["the-wolverine"],"leadsInto":["xmen-apocalypse"],"introduces":[],"reason":"Merges both eras of the franchise into a single continuity going forward.","notes":"","streaming":"Disney+","tags":["x-men","wolverine","time travel"],"releaseDate":"2014-05-23","productionStatus":"released","releaseWindow":null,"timelineStart":1973,"timelineEnd":1973,"timelineLabel":"1973","timelineSort":1973,"originalReleaseOrder":23,"curatedOrder":80},{"status":"need-to-watch","id":"deadpool-1","title":"Deadpool","year":2016,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Deadpool","importance":"Recommended","skip":"Mostly","runtime":108,"why":["A raunchy, fourth-wall-breaking reinvention of the superhero genre.","Required before Deadpool & Wolverine."],"synopsis":"A wisecracking mercenary gains rapid healing powers and hunts down the man who ruined his life.","reqBefore":[],"recBefore":[],"leadsInto":["deadpool-2"],"introduces":["Wade Wilson / Deadpool (this continuity)"],"reason":"Required setup for Deadpool & Wolverine's humor and continuity.","notes":"","streaming":"Disney+","tags":["deadpool","wade wilson"],"releaseDate":"2016-02-12","productionStatus":"released","releaseWindow":null,"timelineStart":2016,"timelineEnd":2016,"timelineLabel":"2016","timelineSort":2016,"originalReleaseOrder":30,"curatedOrder":81},{"status":"need-to-watch","id":"xmen-apocalypse","title":"X-Men: Apocalypse","year":2016,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Optional","skip":"Mostly","runtime":144,"why":["Introduces a new generation of X-Men in the prequel timeline."],"synopsis":"The X-Men face their most powerful enemy yet: an ancient, god-like mutant awakened after millennia.","reqBefore":["xmen-days-future-past"],"recBefore":[],"leadsInto":["dark-phoenix"],"introduces":["young Cyclops, Jean Grey, and Storm (this continuity)"],"reason":"Continues the prequel timeline chronologically.","notes":"","streaming":"Disney+","tags":["x-men","apocalypse"],"releaseDate":"2016-05-27","productionStatus":"released","releaseWindow":null,"timelineStart":1983,"timelineEnd":1983,"timelineLabel":"1983","timelineSort":1983,"originalReleaseOrder":33,"curatedOrder":82},{"status":"need-to-watch","id":"logan","title":"Logan","year":2017,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Recommended","skip":"Mostly","runtime":137,"why":["A critically acclaimed, deeply emotional send-off for this era's Wolverine."],"synopsis":"In a near future where mutants are nearly extinct, an aging Logan must protect a young girl with a familiar power.","reqBefore":["the-wolverine"],"recBefore":[],"leadsInto":[],"introduces":["Laura / X-23"],"reason":"A standalone future-set story, best watched once the wider saga is familiar.","notes":"","streaming":"Disney+","tags":["wolverine","logan"],"releaseDate":"2017-03-03","productionStatus":"released","releaseWindow":null,"timelineStart":2029,"timelineEnd":2029,"timelineLabel":"2029","timelineSort":2029,"originalReleaseOrder":36,"curatedOrder":83},{"status":"need-to-watch","id":"deadpool-2","title":"Deadpool 2","year":2018,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Deadpool","importance":"Recommended","skip":"Mostly","runtime":119,"why":["Expands Deadpool's world with time travel and a found-family team."],"synopsis":"Deadpool assembles a team of mutants to protect a young boy from a time-traveling soldier.","reqBefore":["deadpool-1"],"recBefore":[],"leadsInto":["deadpool-wolverine"],"introduces":["Cable","Domino"],"reason":"Direct sequel; required before Deadpool & Wolverine.","notes":"","streaming":"Disney+","tags":["deadpool","cable","domino"],"releaseDate":"2018-05-18","productionStatus":"released","releaseWindow":null,"timelineStart":2018,"timelineEnd":2018,"timelineLabel":"2018","timelineSort":2018,"originalReleaseOrder":46,"curatedOrder":84},{"status":"need-to-watch","id":"dark-phoenix","title":"Dark Phoenix","year":2019,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Completionist","skip":"Yes","runtime":114,"why":["Concludes the prequel-era X-Men storyline."],"synopsis":"Jean Grey is overtaken by a cosmic force that turns her into one of the most dangerous mutants alive.","reqBefore":["xmen-apocalypse"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"The final chapter of the Fox X-Men saga proper.","notes":"","streaming":"Disney+","tags":["jean grey","phoenix"],"releaseDate":"2019-06-07","productionStatus":"released","releaseWindow":null,"timelineStart":1992,"timelineEnd":1992,"timelineLabel":"1992","timelineSort":1992,"originalReleaseOrder":56,"curatedOrder":85},{"status":"need-to-watch","id":"new-mutants","title":"The New Mutants","year":2020,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fox X-Men Universe","importance":"Completionist","skip":"Yes","runtime":94,"why":["A horror-tinged spin-off following a group of young mutants."],"synopsis":"Five young mutants are held in a secret facility as they try to piece together why they are there.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"A loosely connected, fully optional spin-off.","notes":"","streaming":"Disney+","tags":["new mutants"],"releaseDate":"2020-08-28","productionStatus":"released","releaseWindow":null,"timelineStart":2020,"timelineEnd":2020,"timelineLabel":"2020","timelineSort":2020,"originalReleaseOrder":59,"curatedOrder":86},{"status":"need-to-watch","id":"deadpool-wolverine","title":"Deadpool & Wolverine","year":2024,"universe":"MCU","category":"Movie","phase":"Phase 5","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":128,"why":["Formally brings the Fox X-Men universe into the MCU multiverse.","A love letter to two decades of Marvel movies."],"synopsis":"Wade Wilson is pulled into the TVA's orbit and teams up with a reluctant Wolverine variant to save his own universe.","reqBefore":[],"recBefore":["xmen-days-future-past","logan","deadpool-1","deadpool-2","loki-s2"],"leadsInto":["avengers-doomsday"],"introduces":[],"reason":"Its impact depends heavily on familiarity with the Fox X-Men films and Deadpool duology.","notes":"","streaming":"Disney+","tags":["deadpool","wolverine","tva"],"releaseDate":"2024-07-26","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":91,"curatedOrder":87},{"status":"need-to-watch","id":"agatha-all-along","title":"Agatha All Along","year":2024,"universe":"MCU","category":"Series","phase":"Phase 5","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":270,"why":["A direct spin-off of WandaVision's breakout character."],"synopsis":"Stripped of her powers, Agatha Harkness assembles a coven to walk a dangerous, magical road that promises to restore what she lost.","reqBefore":["wandavision"],"recBefore":[],"leadsInto":[],"introduces":["the Salem Seven (this continuity)","Teen"],"reason":"Direct follow-up to Agatha's WandaVision arc.","notes":"9 episodes.","streaming":"Disney+","tags":["agatha harkness","witches"],"releaseDate":"2024-09-18","productionStatus":"released","releaseWindow":null,"timelineStart":2025,"timelineEnd":2025,"timelineLabel":"2025","timelineSort":2025,"originalReleaseOrder":92,"curatedOrder":88,"runtimeNote":"Approx. total across 9 episodes (~30 min each)"},{"status":"need-to-watch","id":"madame-web","title":"Madame Web","year":2024,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":116,"why":["A precognitive hero origin loosely tied to the Sony Spider-Man universe."],"synopsis":"A paramedic with the power to see the future must protect three young women from a man hunting them.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Cassandra Webb"],"reason":"Fully standalone; safe to skip.","notes":"","streaming":"Netflix","tags":["madame web"],"releaseDate":"2024-02-14","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":89,"curatedOrder":90},{"status":"need-to-watch","id":"venom-last-dance","title":"Venom: The Last Dance","year":2024,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":109,"why":["Closes out Eddie Brock and Venom's trilogy."],"synopsis":"Hunted by both the military and a dark force from Venom's home world, Eddie and Venom are forced on the run for one final adventure.","reqBefore":["venom-2"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Concludes the Venom trilogy.","notes":"","streaming":"Netflix","tags":["venom"],"releaseDate":"2024-10-25","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":93,"curatedOrder":91},{"status":"need-to-watch","id":"kraven","title":"Kraven the Hunter","year":2024,"universe":"Sony (Venomverse)","category":"Movie","phase":"Legacy","saga":"Venom Universe","importance":"Completionist","skip":"Yes","runtime":127,"why":["An origin story for one of Spider-Man's classic comic-book adversaries."],"synopsis":"Sergei Kravinoff transforms himself into the world's deadliest hunter to protect his family and his territory.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Kraven"],"reason":"Standalone; safe to skip.","notes":"","streaming":"Netflix","tags":["kraven"],"releaseDate":"2024-12-13","productionStatus":"released","releaseWindow":null,"timelineStart":2024,"timelineEnd":2024,"timelineLabel":"2024","timelineSort":2024,"originalReleaseOrder":94,"curatedOrder":92},{"status":"need-to-watch","id":"captain-america-brave-new-world","title":"Captain America: Brave New World","year":2025,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":118,"why":["Sam Wilson's first outing as the new Captain America.","Sets political stakes that echo into Doomsday."],"synopsis":"The new Captain America is drawn into an international incident that threatens to unravel a fragile global peace.","reqBefore":["falcon-winter-soldier"],"recBefore":["eternals","incredible-hulk"],"leadsInto":["avengers-doomsday"],"introduces":["this era's Red Hulk"],"reason":"Establishes Sam Wilson's Captain America ahead of his larger role in Doomsday.","notes":"","streaming":"Disney+","tags":["captain america","sam wilson","red hulk"],"releaseDate":"2025-02-14","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":97,"curatedOrder":93},{"status":"need-to-watch","id":"daredevil-born-again-s1","title":"Daredevil: Born Again (Season 1)","year":2025,"universe":"MCU","category":"Series","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"No","runtime":450,"why":["Brings Daredevil and Kingpin fully into the mainline MCU."],"synopsis":"Matt Murdock rebuilds his life as a lawyer while Wilson Fisk pursues political power in New York, setting the two on a collision course once again.","reqBefore":[],"recBefore":["dd-netflix-s3","echo","dd-netflix-s2"],"leadsInto":["daredevil-born-again-s2"],"introduces":[],"reason":"The direct continuation of Echo's Kingpin storyline into the mainline MCU.","notes":"9 episodes.","streaming":"Disney+","tags":["daredevil","kingpin"],"releaseDate":"2025-03-04","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":98,"curatedOrder":94,"runtimeNote":"Approx. total across 9 episodes (~50 min each)"},{"status":"need-to-watch","id":"thunderbolts","title":"Thunderbolts*","year":2025,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":127,"why":["Assembles a team of morally grey former antagonists.","Directly sets up a new team dynamic heading into Doomsday."],"synopsis":"A group of disillusioned former antiheroes and antagonists are thrown together on a covert mission that spirals out of their control.","reqBefore":["black-widow","falcon-winter-soldier"],"recBefore":[],"leadsInto":["avengers-doomsday"],"introduces":["the New Avengers (this era)"],"reason":"Forms a new team whose identity carries directly into Doomsday.","notes":"","streaming":"Disney+","tags":["yelena belova","red guardian","bucky barnes"],"releaseDate":"2025-05-02","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":99,"curatedOrder":95},{"status":"need-to-watch","id":"ironheart","title":"Ironheart","year":2025,"universe":"MCU","category":"Series","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":270,"why":["Continues Riri Williams' story after Wakanda Forever."],"synopsis":"Genius inventor Riri Williams builds her own suit of armor and is drawn into a dangerous, magic-laced conspiracy.","reqBefore":["black-panther-wakanda-forever"],"recBefore":[],"leadsInto":[],"introduces":["Parker Robbins / the Hood"],"reason":"Direct continuation of Riri Williams' MCU introduction.","notes":"6 episodes.","streaming":"Disney+","tags":["ironheart","riri williams"],"releaseDate":"2025-06-24","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":100,"curatedOrder":96,"runtimeNote":"Approx. total across 6 episodes (~45 min each)"},{"status":"need-to-watch","id":"fantastic-four-first-steps","title":"The Fantastic Four: First Steps","year":2025,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":115,"why":["Introduces Marvel's First Family into the mainline MCU.","A key building block heading into Avengers: Doomsday."],"synopsis":"On a retro-futuristic alternate Earth, a family of explorers gains extraordinary powers and must protect their world from a cosmic threat.","reqBefore":[],"recBefore":[],"leadsInto":["avengers-doomsday"],"introduces":["Reed Richards / Mr. Fantastic","Sue Storm / Invisible Woman","Johnny Storm / Human Torch","Ben Grimm / The Thing"],"reason":"A fresh MCU introduction for the team, essential ahead of Doomsday.","notes":"","streaming":"Disney+","tags":["fantastic four","reed richards"],"releaseDate":"2025-07-25","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":101,"curatedOrder":97},{"status":"need-to-watch","id":"ff-2005","title":"Fantastic Four (2005)","year":2005,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fantastic Four Legacy","importance":"Completionist","skip":"Yes","runtime":106,"why":["An earlier, unconnected big-screen take on the team for completionists."],"synopsis":"Four astronauts gain extraordinary abilities after exposure to cosmic radiation.","reqBefore":[],"recBefore":[],"leadsInto":["ff-2007"],"introduces":[],"reason":"Legacy curiosity only — unrelated continuity to the MCU team.","notes":"","streaming":"Disney+","tags":["fantastic four"],"releaseDate":"2005-07-08","productionStatus":"released","releaseWindow":null,"timelineStart":2005,"timelineEnd":2005,"timelineLabel":"2005","timelineSort":2005,"originalReleaseOrder":5,"curatedOrder":98},{"status":"need-to-watch","id":"ff-2007","title":"Fantastic Four: Rise of the Silver Surfer","year":2007,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fantastic Four Legacy","importance":"Completionist","skip":"Yes","runtime":92,"why":["Introduces the Silver Surfer in this earlier continuity."],"synopsis":"The team faces a cosmic herald who arrives ahead of a world-ending threat.","reqBefore":["ff-2005"],"recBefore":[],"leadsInto":[],"introduces":["Silver Surfer (this continuity)"],"reason":"Legacy sequel; fully optional.","notes":"","streaming":"Disney+","tags":["fantastic four","silver surfer"],"releaseDate":"2007-06-15","productionStatus":"released","releaseWindow":null,"timelineStart":2007,"timelineEnd":2007,"timelineLabel":"2007","timelineSort":2007,"originalReleaseOrder":8,"curatedOrder":99},{"status":"need-to-watch","id":"ff-2015","title":"Fantastic Four (2015)","year":2015,"universe":"Fox","category":"Movie","phase":"Legacy","saga":"Fantastic Four Legacy","importance":"Completionist","skip":"Yes","runtime":100,"why":["A darker reboot attempt for completionists only."],"synopsis":"A group of young scientists teleport to a parallel dimension, gaining powers with unforeseen consequences.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"A poorly received reboot, included only for full franchise completeness.","notes":"","streaming":"Disney+","tags":["fantastic four"],"releaseDate":"2015-08-07","productionStatus":"released","releaseWindow":null,"timelineStart":2015,"timelineEnd":2015,"timelineLabel":"2015","timelineSort":2015,"originalReleaseOrder":28,"curatedOrder":100},{"status":"need-to-watch","id":"yfns-s1","title":"Your Friendly Neighborhood Spider-Man (Season 1)","year":2025,"universe":"MCU (Alternate Universe)","category":"Animation","phase":"Alternate Universe","saga":"Multiverse Saga","importance":"Completionist","skip":"Mostly","runtime":270,"why":["A fresh animated take on an early Peter Parker in the mainline MCU style."],"synopsis":"A teenage Peter Parker balances school, friendships, and his first year as a masked hero.","reqBefore":[],"recBefore":[],"leadsInto":["yfns-s2"],"introduces":[],"reason":"A parallel animated continuity, separate from Tom Holland's Spider-Man films.","notes":"10 episodes.","streaming":"Disney+","tags":["spider-man","animation"],"releaseDate":"2025-01-29","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Alternate universe (Earth-86445) — runs parallel to, not inside, the main MCU timeline","timelineSort":null,"originalReleaseOrder":96,"curatedOrder":101},{"status":"need-to-watch","id":"marvel-zombies","title":"Marvel Zombies","year":2025,"universe":"MCU (Alternate Universe)","category":"Animation","phase":"Alternate Universe","saga":"Multiverse Saga","importance":"Completionist","skip":"Yes","runtime":220,"why":["A horror-toned What If spin-off exploring a zombie-outbreak timeline."],"synopsis":"In a devastated alternate timeline, a small band of survivors fights to stay alive against zombified heroes and villains.","reqBefore":[],"recBefore":["what-if-s1"],"leadsInto":[],"introduces":[],"reason":"Standalone horror anthology; entirely optional.","notes":"4 episodes.","streaming":"Disney+","tags":["zombies","animation","horror"],"releaseDate":"2025-09-24","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Alternate zombie-outbreak timeline branching from \"What If...Zombies?!\" — not on the main MCU timeline","timelineSort":null,"originalReleaseOrder":103,"curatedOrder":103},{"status":"need-to-watch","id":"daredevil-born-again-s2","title":"Daredevil: Born Again (Season 2)","year":2026,"universe":"MCU","category":"Series","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"No","runtime":450,"why":["Continues the mainline Daredevil vs. Kingpin conflict."],"synopsis":"The battle for New York's soul escalates between Matt Murdock and Wilson Fisk.","reqBefore":["daredevil-born-again-s1"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct continuation of Season 1.","notes":"Released March 2026.","streaming":"Disney+","tags":["daredevil","kingpin"],"releaseDate":"2026-03-24","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":105,"curatedOrder":105,"runtimeNote":"Approx. total across 8 episodes (~55 min each)"},{"status":"need-to-watch","id":"spider-man-brand-new-day","title":"Spider-Man: Brand New Day","year":2026,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":130,"why":["A fresh chapter for Peter Parker in a world that has forgotten him.","Connects directly into the road to Avengers: Doomsday."],"synopsis":"Fighting crime full time in a city that no longer remembers him, Peter Parker faces a change he may not be able to control — and a threat unlike any he has faced before.","reqBefore":["spider-man-no-way-home"],"recBefore":[],"leadsInto":["avengers-doomsday"],"introduces":[],"reason":"Now in theaters — the newest chapter of Peter Parker's MCU story, released July 31, 2026.","notes":"Currently playing in theaters; streaming date not yet announced.","streaming":"In theaters; streaming date not yet announced","tags":["spider-man","tom holland"],"releaseDate":"2026-07-31","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":108,"curatedOrder":108},{"status":"need-to-watch","id":"avengers-doomsday","title":"Avengers: Doomsday","year":2026,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":150,"why":["The next massive team-up event, uniting years of storylines.","Formally merges the X-Men universe into the mainline MCU."],"synopsis":"Longtime allies and unexpected faces from across the multiverse must unite against a threat that endangers everything.","reqBefore":["loki-s2","fantastic-four-first-steps","black-panther-wakanda-forever","thunderbolts"],"recBefore":["shang-chi","deadpool-wolverine","captain-america-brave-new-world"],"leadsInto":["avengers-secret-wars"],"introduces":[],"reason":"A convergence point requiring nearly every active MCU thread — releases December 18, 2026.","notes":"Not yet released as of Aug 16, 2026.","streaming":"Theaters (upcoming)","tags":["avengers","doctor doom"],"releaseDate":"2026-12-18","productionStatus":"dated","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":110,"curatedOrder":109},{"status":"need-to-watch","id":"visionquest","title":"VisionQuest","year":2026,"universe":"MCU","category":"Series","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":300,"why":["Continues Vision's journey after WandaVision."],"synopsis":"Vision searches for a new sense of self and purpose as he navigates a world that both remembers and fears him.","reqBefore":["wandavision"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct continuation of Vision's WandaVision arc.","notes":"Dated for October 14, 2026; not yet released as of Aug 16, 2026.","streaming":"Disney+ (upcoming)","tags":["vision"],"releaseDate":"2026-10-14","productionStatus":"dated","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026","timelineSort":2026,"originalReleaseOrder":109,"curatedOrder":110,"runtimeNote":"Approx. total across 8 episodes (~40 min each) — estimate; exact per-episode runtimes not yet published"},{"status":"need-to-watch","id":"yfns-s2","title":"Your Friendly Neighborhood Spider-Man (Season 2)","year":2026,"universe":"MCU (Alternate Universe)","category":"Animation","phase":"Alternate Universe","saga":"Multiverse Saga","importance":"Completionist","skip":"Mostly","runtime":270,"why":["Continues the animated Peter Parker's early adventures."],"synopsis":"Peter Parker's animated adventures continue as new threats emerge in his corner of New York.","reqBefore":["yfns-s1"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct sequel season.","notes":"Upcoming — expected 2026.","streaming":"Disney+ (upcoming)","tags":["spider-man","animation"],"releaseDate":null,"releaseWindow":"Fall 2026 (unconfirmed exact date; Marvel has signaled possible slip to 2027)","productionStatus":"window","timelineStart":null,"timelineEnd":null,"timelineLabel":"Alternate universe (Earth-86445) — runs parallel to, not inside, the main MCU timeline","timelineSort":null,"originalReleaseOrder":null,"curatedOrder":111},{"status":"need-to-watch","id":"xmen97-s2","title":"X-Men '97 (Season 2)","year":2026,"universe":"Legacy (X-Men Animated Continuity)","category":"Animation","phase":"Legacy","saga":"X-Men Animated Continuity","importance":"Completionist","skip":"Mostly","runtime":270,"why":["Continues the animated X-Men revival storyline."],"synopsis":"The X-Men face new threats as the fallout of past events reshapes their team and their mission.","reqBefore":["xmen97-s1"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct sequel season.","notes":"Aired weekly, July 1 - August 12, 2026; 9 episodes.","streaming":"Disney+","tags":["x-men","animation"],"releaseDate":"2026-07-01","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Separate animated continuity, spanning ancient Egypt (~3000 BCE) to a dystopian future — not on the MCU timeline","timelineSort":null,"originalReleaseOrder":107,"curatedOrder":107},{"status":"need-to-watch","id":"beyond-spider-verse","title":"Spider-Man: Beyond the Spider-Verse","year":2027,"universe":"Sony (Animated)","category":"Animation","phase":"Legacy","saga":"Spider-Verse Trilogy","importance":"Recommended","skip":"No","runtime":140,"why":["The finale of the acclaimed animated Spider-Verse trilogy."],"synopsis":"Miles Morales' journey across the multiverse reaches its climactic conclusion.","reqBefore":["across-spider-verse"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Closing chapter of the Spider-Verse trilogy — currently slated for June 18, 2027 (previously dated June 4, 2027; Sony pushed it back).","notes":"Upcoming — release date has shifted before.","streaming":"Theaters (upcoming)","tags":["miles morales","spider-verse","animation"],"releaseDate":"2027-06-18","productionStatus":"dated","releaseWindow":null,"timelineStart":2027,"timelineEnd":2027,"timelineLabel":"2027","timelineSort":2027,"originalReleaseOrder":111,"curatedOrder":113},{"status":"need-to-watch","id":"daredevil-born-again-s3","title":"Daredevil: Born Again (Season 3)","year":2027,"universe":"MCU","category":"Series","phase":"Phase 6","saga":"Multiverse Saga","importance":"Recommended","skip":"Mostly","runtime":450,"why":["Continues the mainline Daredevil vs. Kingpin saga."],"synopsis":"The conflict between Matt Murdock and Wilson Fisk enters a new, more dangerous phase.","reqBefore":["daredevil-born-again-s2"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct continuation of Season 2.","notes":"Upcoming — expected March 2027.","streaming":"Disney+ (upcoming)","tags":["daredevil","kingpin"],"releaseDate":null,"releaseWindow":"Expected March 2027 (not officially dated as of Aug 2026)","productionStatus":"window","timelineStart":2027,"timelineEnd":2027,"timelineLabel":"2027","timelineSort":2027,"originalReleaseOrder":null,"curatedOrder":112,"runtimeNote":"Approx. total across an estimated 8 episodes (~55 min each) — episode count unconfirmed; season is unannounced beyond a Mar 2027 estimate"},{"status":"need-to-watch","id":"avengers-secret-wars","title":"Avengers: Secret Wars","year":2027,"universe":"MCU","category":"Movie","phase":"Phase 6","saga":"Multiverse Saga","importance":"Essential","skip":"No","runtime":150,"why":["The climactic finale of the Multiverse Saga.","The culmination of nearly every thread in this tracker."],"synopsis":"Heroes from across the multiverse converge for a final, universe-altering confrontation.","reqBefore":["avengers-doomsday"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"The intended endpoint of this entire watch order — currently slated for December 17, 2027.","notes":"Not yet released as of Aug 16, 2026.","streaming":"Theaters (upcoming)","tags":["avengers","doctor doom","secret wars"],"releaseDate":"2027-12-17","productionStatus":"dated","releaseWindow":null,"timelineStart":2027,"timelineEnd":2027,"timelineLabel":"2027 — an incursion event spanning the multiverse","timelineSort":2027,"originalReleaseOrder":112,"curatedOrder":116},{"id":"i-am-groot-s1","title":"I Am Groot (Season 1)","category":"Animation","universe":"MCU","phase":"Phase 4","saga":"Multiverse Saga","runtime":25,"runtimeNote":"5 shorts, ~5 min each","why":["Charming shorts following Baby Groot between Guardians films."],"synopsis":"A collection of short, mostly wordless adventures following a young, mischievous Baby Groot.","reqBefore":[],"recBefore":["guardians-vol-2"],"leadsInto":["i-am-groot-s2"],"introduces":[],"reason":"Light, standalone shorts set in the same period as the Guardians films; watch anytime after Vol. 2.","notes":"5 episodes, Disney+.","streaming":"Disney+","tags":["groot","guardians"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2022,"releaseDate":"2022-08-10","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2022,"timelineLabel":"Set sometime between Guardians Vol. 2 (2017) and Vol. 3 (2023)","timelineSort":2017.5,"originalReleaseOrder":75,"curatedOrder":50},{"id":"i-am-groot-s2","title":"I Am Groot (Season 2)","category":"Animation","universe":"MCU","phase":"Phase 5","saga":"Multiverse Saga","runtime":25,"runtimeNote":"5 shorts, ~5 min each","why":["More Baby Groot shorts, released alongside Guardians Vol. 3."],"synopsis":"A second set of brief, playful Baby Groot adventures.","reqBefore":["i-am-groot-s1"],"recBefore":["guardians-vol-3"],"leadsInto":[],"introduces":[],"reason":"Direct continuation of Season 1; released the same week as Guardians Vol. 3’s Disney+ debut.","notes":"5 episodes, Disney+.","streaming":"Disney+","tags":["groot","guardians"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2023,"releaseDate":"2023-09-06","productionStatus":"released","releaseWindow":null,"timelineStart":2017,"timelineEnd":2023,"timelineLabel":"Set sometime between Guardians Vol. 2 (2017) and Vol. 3 (2023)","timelineSort":2017.6,"originalReleaseOrder":84,"curatedOrder":53},{"id":"eyes-of-wakanda","title":"Eyes of Wakanda","category":"Animation","universe":"MCU","phase":"Phase 6","saga":"Multiverse Saga","runtime":120,"runtimeNote":"4 episodes, ~30 min each","why":["Expands Wakandan history across many centuries, told by Black Panther director Ryan Coogler."],"synopsis":"Wakandan warriors called the Hatut Zaraze carry out dangerous missions across history to recover vibranium artifacts stolen from their nation.","reqBefore":[],"recBefore":["black-panther"],"leadsInto":[],"introduces":["the Hatut Zaraze"],"reason":"A historical anthology set centuries before Black Panther; deepens Wakandan lore without gating any other project.","notes":"All 4 episodes released at once, Aug 1, 2025.","streaming":"Disney+","tags":["wakanda","black panther","history"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2025,"releaseDate":"2025-08-01","productionStatus":"released","releaseWindow":null,"timelineStart":1200,"timelineEnd":1800,"timelineLabel":"Anthology across Wakandan history, centuries before Black Panther (2018)","timelineSort":1200,"originalReleaseOrder":102,"curatedOrder":102},{"id":"wonder-man","title":"Wonder Man","category":"Series","universe":"MCU","phase":"Phase 6","saga":"Multiverse Saga","runtime":250,"runtimeNote":"8 episodes, 26–36 min each","why":["A meta, industry-satirizing take on the superhero genre.","Brings back Ben Kingsley’s Trevor Slattery from Iron Man 3 / Shang-Chi."],"synopsis":"A struggling actor named Simon Williams auditions for the lead in a superhero movie remake — and gets far more than he bargained for.","reqBefore":[],"recBefore":["shang-chi"],"leadsInto":[],"introduces":["Simon Williams / Wonder Man"],"reason":"Released under the Marvel Spotlight banner, explicitly designed as a standalone story with minimal ties to the wider saga.","notes":"Full season dropped at once, Jan 27, 2026.","streaming":"Disney+","tags":["wonder man","simon williams","trevor slattery"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2026,"releaseDate":"2026-01-27","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026, present-day Los Angeles","timelineSort":2026,"originalReleaseOrder":104,"curatedOrder":104},{"id":"punisher-one-last-kill","title":"The Punisher: One Last Kill","category":"Special","universe":"MCU","phase":"Phase 6","saga":"Multiverse Saga","runtime":60,"runtimeNote":"One-off special","why":["Frank Castle’s first true MCU spotlight since his Daredevil: Born Again cameo.","Bridges his story into Spider-Man: Brand New Day."],"synopsis":"Frank Castle searches for meaning beyond revenge — until an unexpected force pulls him back into the fight.","reqBefore":[],"recBefore":["daredevil-born-again-s1","punisher-s1","punisher-s2"],"leadsInto":["spider-man-brand-new-day"],"introduces":[],"reason":"Releases the week after Daredevil: Born Again Season 2’s finale and directly precedes Frank’s appearance in Brand New Day.","notes":"Special Presentation, May 12, 2026, ~60 min.","streaming":"Disney+","tags":["punisher","frank castle"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2026,"releaseDate":"2026-05-12","productionStatus":"released","releaseWindow":null,"timelineStart":2026,"timelineEnd":2026,"timelineLabel":"2026, concurrent with Daredevil: Born Again Season 2","timelineSort":2026.4,"originalReleaseOrder":106,"curatedOrder":106},{"id":"what-if-s3","title":"What If...? (Season 3)","category":"Animation","universe":"MCU","phase":"Phase 5","saga":"Multiverse Saga","runtime":200,"runtimeNote":"8 episodes, ~25 min each","why":["The final season of the multiverse anthology series.","Brings back Captain Peggy Carter and other fan-favorite variants."],"synopsis":"The Watcher returns for one final trip through the multiverse, reimagining more key MCU moments.","reqBefore":["what-if-s2"],"recBefore":[],"leadsInto":[],"introduces":[],"reason":"Direct continuation of the anthology series; non-canon, so it never gates any other project.","notes":"8 episodes, released daily Dec 22-29, 2024.","streaming":"Disney+","tags":["watcher","multiverse","animation"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":2024,"releaseDate":"2024-12-22","productionStatus":"released","releaseWindow":null,"timelineStart":null,"timelineEnd":null,"timelineLabel":"Non-canon alternate timelines — no fixed placement","timelineSort":null,"originalReleaseOrder":95,"curatedOrder":89},{"id":"black-panther-3","title":"Black Panther 3","category":"Movie","universe":"MCU","phase":"Unannounced","saga":"Unannounced (post-Multiverse Saga)","runtime":null,"runtimeNote":"Unannounced","why":["Continues the Black Panther legacy with Ryan Coogler returning to direct."],"synopsis":"Plot details have not been revealed.","reqBefore":[],"recBefore":["black-panther-wakanda-forever"],"leadsInto":[],"introduces":[],"reason":"Announced at San Diego Comic-Con 2026; no release date, footage, or synopsis yet.","notes":"Ryan Coogler directing; David Jonsson has been announced as a star. Everything about the plot is currently unknown.","streaming":"Not yet released","tags":["black panther","wakanda"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":null,"releaseDate":null,"releaseWindow":"Announced at SDCC 2026 (Ryan Coogler directing, David Jonsson starring); no date, plot, or title window yet","productionStatus":"development","timelineStart":null,"timelineEnd":null,"timelineLabel":"Unknown — no plot details announced yet","timelineSort":null,"originalReleaseOrder":null,"curatedOrder":114},{"id":"ghost-rider","title":"Ghost Rider","category":"Movie","universe":"MCU","phase":"Unannounced","saga":"Unannounced (post-Multiverse Saga)","runtime":null,"runtimeNote":"Unannounced","why":["A new MCU take on Ghost Rider starring Ryan Gosling."],"synopsis":"Plot details have not been revealed.","reqBefore":[],"recBefore":[],"leadsInto":[],"introduces":["Ghost Rider (MCU)"],"reason":"Announced at San Diego Comic-Con 2026; no release date, footage, or synopsis yet.","notes":"Ryan Gosling announced as star. Everything else about the plot, timeline placement, and connections is currently unknown.","streaming":"Not yet released","tags":["ghost rider"],"status":"need-to-watch","skip":"Yes","importance":"Completionist","year":null,"releaseDate":null,"releaseWindow":"Announced at SDCC 2026 (Ryan Gosling starring); no date or plot details yet","productionStatus":"development","timelineStart":null,"timelineEnd":null,"timelineLabel":"Unknown — no plot details announced yet","timelineSort":null,"originalReleaseOrder":null,"curatedOrder":115}];
+
+  /* =======================================================================
+     2. CONSTANTS
+     ======================================================================= */
+
+  // Ordered list of valid progress statuses and how to present them.
+  const STATUSES = [
+    { key:'need-to-watch', label:'Need to Watch', color:'var(--crimson)' },
+    { key:'watching',      label:'Watching',      color:'var(--amber)'   },
+    { key:'completed',     label:'Completed',     color:'var(--teal)'    },
+    { key:'rewatch',       label:'Rewatch',       color:'var(--portal)'  },
+    { key:'skipped',       label:'Skipped',       color:'var(--slate)'   },
+  ];
+  const STATUS_MAP = Object.fromEntries(STATUSES.map(s=>[s.key,s]));
+
+  // Watch-order modes. Kept as an explicit, named list (not just "release"
+  // vs "timeline") per the accuracy audit: the old "Release Order" was
+  // actually a hand-curated order with deliberate continuity detours, not
+  // literal release chronology, so those two concepts now have separate
+  // fields (curatedOrder vs originalReleaseOrder) and separate UI modes.
+  const ORDER_MODES = {
+    curated: {
+      label: 'Curated First-Watch',
+      explainer: 'A release-based order with deliberate detours (like watching the legacy Spider-Man films before No Way Home) chosen to maximize character introductions, crossover prep, and payoff for a first-time viewer.',
+      sortKey: p => p.curatedOrder,
+    },
+    original: {
+      label: 'Original Release Order',
+      explainer: 'Pure historical release chronology — exactly the order these projects actually came out, with no curation. Unreleased/undated projects are grouped at the end.',
+      sortKey: p => p.originalReleaseOrder,
+    },
+    timeline: {
+      label: 'Timeline Order',
+      explainer: 'In-story chronological placement. Non-linear or non-canon entries (the TVA, What If...?, alternate universes) have no fixed timeline position and are grouped at the end.',
+      sortKey: p => p.timelineSort,
+    },
+  };
+
+  // A small glyph shown on each poster placeholder. We can't legally embed
+  // real movie-poster artwork (copyrighted) or load images from the internet
+  // (the app has to work fully offline), so instead every project gets an
+  // icon chosen for ITS OWN characters/theme — not just its universe — so
+  // cards are visually distinguishable at a glance instead of repeating one
+  // generic symbol. Checked in order; first keyword match wins.
+  const ICON_RULES = [
+    // --- specific characters / themes (checked first, most specific) ---
+    [/iron.?man|tony stark|stark industries|extremis/, '\u{1F9BE}'],       // mechanical arm
+    [/thor|asgard|gorr/, '\u{1F528}'],                                     // hammer
+    [/hulk|banner|general ross|red hulk/, '\u{1F44A}'],                    // fist
+    [/captain america|steve rogers|sam wilson|hydra|peggy carter/, '\u{1F6E1}\uFE0F'], // shield
+    [/black widow|yelena|red guardian/, '\u{1F578}\uFE0F'],                // spider web
+    [/spider|peter parker|miles morales|green goblin|doc ock|vulture|electro|sandman|mysterio/, '\u{1F577}\uFE0F'], // spider
+    [/venom|carnage|symbiote|eddie brock/, '\u{1F311}'],                   // dark moon (symbiote)
+    [/morbius|vampire/, '\u{1F987}'],                                      // bat
+    [/kraven/, '\u{1F3F9}'],                                                // bow & arrow
+    [/madame web/, '\u{1F578}\uFE0F'],
+    [/doctor strange|sorcerer supreme|multiverse of madness|america chavez/, '\u{1FA84}'], // magic wand
+    [/wanda|scarlet witch|agatha|witches|vision|salem/, '\u{1F52E}'],       // crystal ball
+    [/loki|tva|sylvie|variant/, '\u23F3'],                                  // hourglass
+    [/guardians|star-lord|gamora|rocket|groot|ego|mantis|high evolutionary/, '\u{1F680}'], // rocket
+    [/ant-man|scott lang|wasp|hope van dyne|pym|quantum/, '\u{1F41C}'],     // ant
+    [/black panther|wakanda|killmonger|shuri|namor/, '\u{1F406}'],         // leopard
+    [/eternals|celestials/, '\u{1F30C}'],                                  // milky way
+    [/shang-chi|ten rings|wenwu/, '\u{1F48D}'],                            // ring
+    [/captain marvel|carol danvers|skrulls|gravik|nick fury/, '\u2B50'],   // star
+    [/ms\.? marvel|kamala khan/, '\u2728'],                                 // sparkles
+    [/moon knight|khonshu/, '\u{1F319}'],                                  // crescent moon
+    [/werewolf|man-thing/, '\u{1F43A}'],                                    // wolf
+    [/echo|maya lopez|kingpin|wilson fisk/, '\u{1F3F9}'],
+    [/daredevil|matt murdock/, '\u2696\uFE0F'],                             // scales of justice
+    [/punisher|frank castle/, '\u{1F480}'],                                 // skull
+    [/jessica jones|kilgrave/, '\u{1F50D}'],                                // magnifying glass
+    [/luke cage|harlem/, '\u{1F94A}'],                                      // boxing glove
+    [/iron fist|danny rand/, '\u270A'],                                     // raised fist
+    [/defenders/, '\u{1F91D}'],                                             // handshake
+    [/ironheart|riri williams|the hood/, '\u{1F529}'],                      // nut & bolt
+    [/thunderbolts/, '\u26A1'],                                             // lightning
+    [/fantastic four|reed richards|sue storm|johnny storm|ben grimm/, '\u{1F537}'], // diamond
+    [/silver surfer/, '\u{1FA81}'],                                         // surfboard? (kite fallback)
+    [/wolverine|logan|x-23|weapon x/, '\u{1F5E1}\uFE0F'],                   // dagger
+    [/magneto/, '\u{1F9F2}'],                                               // magnet
+    [/professor x|charles xavier|cyclops|jean grey|storm|phoenix|beast|nightcrawler|apocalypse/, '\u{1F9E0}'], // brain
+    [/deadpool|wade wilson/, '\u2694\uFE0F'],                               // crossed swords
+    [/new mutants/, '\u{1F47B}'],                                           // ghost
+    [/avengers|doctor doom|secret wars|kang/, '\u{1F170}\uFE0F'],           // "A" symbol
+    [/secret invasion/, '\u{1F47D}'],                                       // alien
+    [/zombies/, '\u{1F9DF}'],                                                // zombie
+    [/x-men.?97|animation/, '\u{1F4FA}'],                                    // television
+  ];
+  function iconFor(p){
+    const hay = [p.title, ...(p.tags||[]), ...(p.introduces||[])].join(' ').toLowerCase();
+    for(const [re, glyph] of ICON_RULES){ if(re.test(hay)) return glyph; }
+    return '\u2B50';
+  }
+
+  // Poster background: a unique-per-title gradient, generated deterministically
+  // from the project id so the same title always renders the same colors
+  // (no random flicker on re-render) while still giving 108 distinct-looking
+  // posters instead of 7 repeated universe colors.
+  const GRADIENT_PALETTE = [
+    ['#3a0f16','#1c0e2b'], ['#0f2a3a','#1c0e2b'], ['#2b0f3a','#0f2a3a'],
+    ['#1a2a4a','#3a0f16'], ['#0f1a2a','#1c1c2b'], ['#3a1f0f','#1c0e2b'],
+    ['#0f3a2a','#0e1c2b'], ['#3a0f2e','#0e0e2b'], ['#1c0e3a','#2b0f1c'],
+    ['#0e2b2b','#1c0e2b'], ['#2b1c0e','#0e1c2b'], ['#3a0f0f','#1c0e2b'],
+  ];
+  function hashStr(str){ let h=0; for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i))|0; } return Math.abs(h); }
+  function gradientFor(p){
+    const [c1,c2] = GRADIENT_PALETTE[hashStr(p.id) % GRADIENT_PALETTE.length];
+    return `linear-gradient(135deg, ${c1}, ${c2})`;
+  }
+
+  const SKIP_ICON = { 'Yes':'\u2705', 'Mostly':'\u2B50', 'No':'\u274C' };
+
+  // Achievement definitions. `test(state)` returns true when unlocked.
+  const ACHIEVEMENTS = [
+    { id:'infinity', icon:'\uD83D\uDC8E', name:'Infinity Saga Complete', group:'Infinity Saga' },
+    { id:'multiverse', icon:'\uD83C\uDF00', name:'Multiverse Saga Complete', group:'Multiverse Saga' },
+    { id:'spiderverse', icon:'\uD83D\uDD77\uFE0F', name:'Every Spider-Man Watched', tag:'spider-man' },
+    { id:'tva', icon:'\u23F3', name:'TVA Expert', ids:['loki-s1','loki-s2'] },
+    { id:'foxlegacy', icon:'\u269B\uFE0F', name:'Fox Universe Finished', universe:'Fox' },
+    { id:'defenders', icon:'\uD83E\uDD4A', name:'Defenders Down', universe:'Netflix' },
+    { id:'deadpool', icon:'\uD83D\uDDE1\uFE0F', name:'Deadpool Devotee', ids:['deadpool-1','deadpool-2','deadpool-wolverine'] },
+    { id:'master', icon:'\uD83C\uDFC6', name:'Multiverse Master', all:true },
+  ];
+
+  const LS_KEY = 'marvelJourneyTracker.v2';
+
+  /* =======================================================================
+     3. STATE
+     A single source of truth for the whole app. `progress` maps project id
+     -> status key. Everything else is UI state (filters, search, sort).
+     ======================================================================= */
+  const state = {
+    progress: {},                 // { [id]: statusKey }
+    orderMode: 'curated',         // 'curated' | 'original' | 'timeline'
+    search: '',
+    sort: 'order',
+    activeFilters: new Set(['all']), // chip filter keys
+  };
+
+  // Legacy key from the pre-audit version of the tracker (single releaseOrder
+  // field, 3-tier importance). We migrate progress out of it rather than
+  // silently discarding a returning user's saved status (audit rule 20).
+  const LS_KEY_V1 = 'marvelJourneyTracker.v1';
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed && typeof parsed === 'object'){
+          state.progress = parsed.progress || {};
+          state.orderMode = parsed.orderMode || 'curated';
+          // Old saves used 'release'/'timeline' mode keys; map onto the new 3-mode system.
+          if(state.orderMode === 'release') state.orderMode = 'curated';
+        }
+      } else {
+        // No v2 save yet — check for a v1 save to migrate. Every id from the
+        // original 108-entry dataset is unchanged in v2, so a direct copy
+        // of matching ids is a safe, lossless migration.
+        const legacyRaw = localStorage.getItem(LS_KEY_V1);
+        if(legacyRaw){
+          const legacy = JSON.parse(legacyRaw);
+          if(legacy && legacy.progress){
+            state.progress = legacy.progress;
+            DATA_RAW.forEach(p=>{ if(!state.progress[p.id]) state.progress[p.id] = 'need-to-watch'; });
+            saveState(); // persist the migration immediately so it's durable even without further interaction
+            showToast('Migrated your saved progress to the updated tracker.');
+          }
+        }
+      }
+    }catch(e){ console.error('Failed to load saved progress', e); }
+    // Any project not yet represented in saved progress defaults to need-to-watch.
+    DATA_RAW.forEach(p=>{ if(!state.progress[p.id]) state.progress[p.id] = 'need-to-watch'; });
+  }
+
+  function saveState(){
+    try{
+      localStorage.setItem(LS_KEY, JSON.stringify({ progress:state.progress, orderMode:state.orderMode, savedAt:Date.now() }));
+    }catch(e){ console.error('Failed to save progress', e); showToast('Could not save — storage may be full.'); }
+  }
+
+  /* =======================================================================
+     4. DERIVED HELPERS
+     Pure(ish) functions that read `state` + DATA_RAW and compute numbers
+     used across the dashboard and achievements.
+     ======================================================================= */
+
+  function statusOf(id){ return state.progress[id] || 'need-to-watch'; }
+  function isCompleted(id){ return statusOf(id) === 'completed' || statusOf(id) === 'rewatch'; }
+
+  function computeStats(){
+    const total = DATA_RAW.length;
+    let completed=0, watching=0, skipped=0, remaining=0, rewatch=0;
+    let movieCompleted=0, seriesCompleted=0, animCompleted=0;
+    let runtimeRemaining=0, runtimeTotal=0;
+
+    DATA_RAW.forEach(p=>{
+      const s = statusOf(p.id);
+      runtimeTotal += p.runtime||0;
+      if(s==='completed'){ completed++; }
+      else if(s==='watching'){ watching++; }
+      else if(s==='skipped'){ skipped++; }
+      else if(s==='rewatch'){ rewatch++; completed++; }
+      else { remaining++; }
+
+      if(s!=='completed' && s!=='rewatch' && s!=='skipped'){ runtimeRemaining += p.runtime||0; }
+
+      if(s==='completed' || s==='rewatch'){
+        if(p.category==='Movie') movieCompleted++;
+        else if(p.category==='Series') seriesCompleted++;
+        else if(p.category==='Animation') animCompleted++;
+      }
+    });
+
+    const completionPct = total ? Math.round((completed/total)*100) : 0;
+    // Rough "estimated days remaining" assuming ~1 viewing hour/day on average.
+    const hoursRemaining = runtimeRemaining/60;
+    const estDays = Math.max(0, Math.round(hoursRemaining));
+
+    return {
+      total, completed, watching, skipped, remaining, rewatch,
+      movieCompleted, seriesCompleted, animCompleted,
+      runtimeRemaining, runtimeTotal, completionPct, hoursRemaining, estDays
+    };
+  }
+
+  // Groups projects by an arbitrary key fn, returning [{name, total, done, pct}]
+  function groupCompletion(keyFn){
+    const map = new Map();
+    DATA_RAW.forEach(p=>{
+      const key = keyFn(p);
+      if(!key) return;
+      if(!map.has(key)) map.set(key, { name:key, total:0, done:0 });
+      const g = map.get(key);
+      g.total++;
+      if(isCompleted(p.id)) g.done++;
+    });
+    return Array.from(map.values()).map(g=>({ ...g, pct: g.total? Math.round((g.done/g.total)*100):0 }));
+  }
+
+  // Current streak: consecutive most-recently-completed items in curated
+  // order that are marked completed/rewatch, counted back from the last
+  // completed item in release order. A lightweight, deterministic proxy
+  // for a "watch streak" since we don't store per-item timestamps.
+  function computeStreak(){
+    const ordered = [...DATA_RAW].sort((a,b)=>a.curatedOrder-b.curatedOrder);
+    let streak = 0, maxStreak = 0;
+    for(const p of ordered){
+      if(isCompleted(p.id)){ streak++; maxStreak = Math.max(maxStreak, streak); }
+      else { streak = 0; }
+    }
+    return maxStreak;
+  }
+
+  // Recently completed: last N items (by release order) currently marked completed.
+  function recentlyCompleted(n){
+    return [...DATA_RAW].filter(p=>isCompleted(p.id)).sort((a,b)=>a.curatedOrder-b.curatedOrder).slice(-n).reverse();
+  }
+
+  // Next recommended watch: the earliest curated-order item that is still
+  // "Need to Watch" AND whose required prerequisites are all completed.
+  function nextRecommended(){
+    const ordered = [...DATA_RAW].sort((a,b)=>a.curatedOrder-b.curatedOrder);
+    for(const p of ordered){
+      if(statusOf(p.id) !== 'need-to-watch') continue;
+      const reqMet = (p.reqBefore||[]).every(id=>isCompleted(id));
+      if(reqMet) return p;
+    }
+    // fallback: just the first incomplete item, prereqs or not
+    return ordered.find(p=>statusOf(p.id)==='need-to-watch') || null;
+  }
+
+  function whyRecommended(p){
+    if(!p) return '';
+    const met = (p.reqBefore||[]).filter(id=>isCompleted(id)).map(id=>byId(id).title);
+    if(met.length){ return `Because you've finished ${met.slice(0,2).join(' and ')}.`; }
+    return p.reason || 'Next up in the curated first-watch order.';
+  }
+
+  function byId(id){ return DATA_RAW.find(p=>p.id===id); }
+
+  function achievementUnlocked(a){
+    if(a.all){ return DATA_RAW.every(p=>isCompleted(p.id) || statusOf(p.id)==='skipped'); }
+    if(a.ids){ return a.ids.every(id=>isCompleted(id)); }
+    if(a.group){ return DATA_RAW.filter(p=>p.saga===a.group).every(p=>isCompleted(p.id)); }
+    if(a.universe){ return DATA_RAW.filter(p=>p.universe===a.universe).every(p=>isCompleted(p.id)); }
+    if(a.tag){ return DATA_RAW.filter(p=>(p.tags||[]).includes(a.tag) && p.category==='Movie').every(p=>isCompleted(p.id)); }
+    return false;
+  }
+
+  /* =======================================================================
+     5. FILTER / SORT / SEARCH
+     ======================================================================= */
+
+  // Chip definitions: id -> predicate against a project.
+  const CHIP_DEFS = [
+    { id:'all', label:'All', test:()=>true },
+    { id:'movies', label:'Movies', test:p=>p.category==='Movie' },
+    { id:'series', label:'Series', test:p=>p.category==='Series' },
+    { id:'special', label:'Special Presentations', test:p=>p.category==='Special' },
+    { id:'animation', label:'Animation', test:p=>p.category==='Animation' },
+    { id:'mcu', label:'MCU (Mainline)', test:p=>p.universe==='MCU' },
+    { id:'mcu-alt', label:'MCU Alt. Universe', test:p=>p.universe.startsWith('MCU (') },
+    { id:'sony', label:'Sony', test:p=>p.universe.startsWith('Sony') },
+    { id:'fox', label:'Fox', test:p=>p.universe==='Fox' },
+    { id:'netflix', label:'Netflix', test:p=>p.universe==='Netflix' },
+    { id:'legacy-anim', label:'Legacy Animated', test:p=>p.universe.startsWith('Legacy') },
+    { id:'essential', label:'Essential', test:p=>p.importance==='Essential' },
+    { id:'recommended', label:'Recommended', test:p=>p.importance==='Recommended' },
+    { id:'optional', label:'Optional', test:p=>p.importance==='Optional' },
+    { id:'completionist', label:'Completionist', test:p=>p.importance==='Completionist' },
+    { id:'upcoming', label:'Announced / Upcoming', test:p=>p.productionStatus!=='released' },
+    { id:'completed', label:'Completed', test:p=>statusOf(p.id)==='completed' },
+    { id:'remaining', label:'Remaining', test:p=>statusOf(p.id)==='need-to-watch' },
+    { id:'skipped', label:'Skipped', test:p=>statusOf(p.id)==='skipped' },
+    { id:'watchingnow', label:'Watching', test:p=>statusOf(p.id)==='watching' },
+    { id:'rewatch', label:'Rewatch', test:p=>statusOf(p.id)==='rewatch' },
+  ];
+
+  function matchesSearch(p, q){
+    if(!q) return true;
+    const hay = [p.title, p.universe, p.saga, p.phase, ...(p.tags||[]), ...(p.introduces||[])]
+      .join(' ').toLowerCase();
+    return hay.includes(q.toLowerCase());
+  }
+
+  function getVisibleProjects(){
+    let list = DATA_RAW.filter(p=>{
+      // A project must satisfy every currently-active chip (AND across
+      // different categories collapses naturally since 'all' is exclusive).
+      if(state.activeFilters.has('all') || state.activeFilters.size===0) {
+        // 'all' active alone -> no filtering beyond search
+      } else {
+        for(const chipId of state.activeFilters){
+          const def = CHIP_DEFS.find(c=>c.id===chipId);
+          if(def && !def.test(p)) return false;
+        }
+      }
+      return matchesSearch(p, state.search);
+    });
+
+    // Resolve the active order mode's sort key. Nulls (undated/non-linear/
+    // non-canon entries) always sort to the end regardless of mode.
+    const modeKey = ORDER_MODES[state.orderMode].sortKey;
+    const orderVal = p => { const v = modeKey(p); return (v===null || v===undefined) ? Infinity : v; };
+    const importanceRank = { 'Essential':0, 'Recommended':1, 'Optional':2, 'Completionist':3 };
+
+    switch(state.sort){
+      case 'alpha': list.sort((a,b)=>a.title.localeCompare(b.title)); break;
+      case 'universe': list.sort((a,b)=> a.universe.localeCompare(b.universe) || orderVal(a)-orderVal(b)); break;
+      case 'runtime': list.sort((a,b)=> (a.runtime||0)-(b.runtime||0)); break;
+      case 'completion': list.sort((a,b)=> (isCompleted(a.id)===isCompleted(b.id)?0:(isCompleted(a.id)?1:-1)) || orderVal(a)-orderVal(b)); break;
+      case 'importance': list.sort((a,b)=> importanceRank[a.importance]-importanceRank[b.importance] || orderVal(a)-orderVal(b)); break;
+      default: list.sort((a,b)=> orderVal(a)-orderVal(b));
+    }
+    return list;
+  }
+
+  /* =======================================================================
+     6. RENDER: DASHBOARD
+     ======================================================================= */
+  function renderDashboard(){
+    const s = computeStats();
+    const next = nextRecommended();
+    const streak = computeStreak();
+    const recents = recentlyCompleted(3);
+
+    const el = document.getElementById('dashboard');
+    el.innerHTML = `
+      <div class="dashboard-head">
+        <h2>Mission Control</h2>
+        <div class="next-watch">${ next ? `Next recommended watch: <b>${escapeHtml(next.title)}</b> — ${escapeHtml(whyRecommended(next))}` : 'Every prerequisite-ready project is done — amazing work!' }</div>
+      </div>
+      <div class="stat-grid">
+        ${statTile(s.total,'Total Projects')}
+        ${statTile(s.completed,'Completed','accent-teal')}
+        ${statTile(s.remaining,'Remaining','accent-crimson')}
+        ${statTile(s.completionPct+'%','Completion %','accent-gold')}
+        ${statTile(s.movieCompleted,'Movies Completed')}
+        ${statTile(s.seriesCompleted,'Series Completed')}
+        ${statTile(fmtHours(s.runtimeRemaining),'Runtime Remaining','accent-portal')}
+        ${statTile(s.estDays+'d','Est. Days Remaining (~1h/day)')}
+        ${statTile(streak,'Current Streak','accent-gold')}
+        ${statTile(s.skipped,'Skipped')}
+      </div>
+      <div class="bars-grid">
+        <div class="bar-group">
+          <h3>Phase Completion</h3>
+          ${groupCompletion(p=>p.phase).sort((a,b)=>phaseSort(a.name)-phaseSort(b.name)).map(barRow).join('')}
+        </div>
+        <div class="bar-group">
+          <h3>Universe Completion</h3>
+          ${groupCompletion(p=>p.universe.replace(/\s*\(.*\)/,'')).map(barRow).join('')}
+        </div>
+      </div>
+      <div class="achievements" aria-label="Achievements">
+        ${ACHIEVEMENTS.map(a=>{
+          const unlocked = achievementUnlocked(a);
+          return `<div class="badge ${unlocked?'unlocked':''}" title="${escapeHtml(a.name)}"><span class="icon">${a.icon}</span>${escapeHtml(a.name)}</div>`;
+        }).join('')}
+      </div>
+      ${recents.length? `<div class="bar-group" style="margin-top:18px;"><h3>Recently Completed</h3><div style="display:flex;gap:8px;flex-wrap:wrap;">${recents.map(p=>`<span class="pill">${escapeHtml(p.title)}</span>`).join('')}</div></div>` : ''}
+    `;
+  }
+
+  function phaseSort(name){
+    const order = ['Phase 1','Phase 2','Phase 3','Phase 4','Phase 5','Phase 6','Phase 7','Legacy'];
+    const i = order.indexOf(name); return i===-1?99:i;
+  }
+  function statTile(value,label,accent){
+    return `<div class="stat-tile ${accent||''}"><div class="stat-value">${value}</div><div class="stat-label">${escapeHtml(label)}</div></div>`;
+  }
+  function barRow(g){
+    return `<div class="bar-row"><span class="bar-name">${escapeHtml(g.name)}</span><span class="bar-track"><span class="bar-fill" style="width:${g.pct}%"></span></span><span class="bar-pct">${g.pct}%</span></div>`;
+  }
+  function fmtHours(mins){
+    if(mins===null || mins===undefined) return 'TBA';
+    const h = Math.floor(mins/60), m = Math.round(mins%60);
+    return `${h}h ${m}m`;
+  }
+  // Small badge describing production status for anything not yet released.
+  function productionBadge(p){
+    if(p.productionStatus === 'released') return '';
+    const labels = { dated:'Dated', window:'Release Window', development:'Announced' };
+    return `<span class="pill status-${p.productionStatus}">${labels[p.productionStatus]||p.productionStatus}</span>`;
+  }
+  function releaseLine(p){
+    if(p.releaseDate) return p.releaseDate;
+    if(p.releaseWindow) return p.releaseWindow;
+    return 'No date announced';
+  }
+
+  /* =======================================================================
+     7. RENDER: FILTER CHIPS
+     ======================================================================= */
+  function renderFilterChips(){
+    const el = document.getElementById('filterChips');
+    el.innerHTML = CHIP_DEFS.map(c=>{
+      const count = DATA_RAW.filter(p=>c.test(p)).length;
+      const active = state.activeFilters.has(c.id);
+      return `<button type="button" class="chip ${active?'active':''}" data-chip="${c.id}">${escapeHtml(c.label)} <span class="count">${count}</span></button>`;
+    }).join('');
+  }
+
+  /* =======================================================================
+     8. RENDER: GRID / CARDS
+     ======================================================================= */
+  function renderGrid(){
+    const list = getVisibleProjects();
+    const grid = document.getElementById('grid');
+    document.getElementById('resultCount').textContent = `${list.length} of ${DATA_RAW.length} projects shown`;
+    document.getElementById('entryCount').textContent = `${DATA_RAW.length} total entries across MCU, Sony, Fox, and Netflix continuities.`;
+
+    if(!list.length){
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="emoji">\uD83D\uDD75\uFE0F</span>No projects match your search / filters. Try clearing a filter or search term.</div>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(cardHtml).join('');
+  }
+
+  // Poster title font size scales down for longer titles so everything
+  // from "Thor" to "Spider-Man: Into the Spider-Verse" fits legibly.
+  function posterFontSize(title){
+    const len = title.length;
+    if(len<=6) return '28px';
+    if(len<=12) return '23px';
+    if(len<=20) return '19px';
+    if(len<=32) return '16px';
+    return '13.5px';
+  }
+
+  function cardHtml(p){
+    const status = statusOf(p.id);
+    const statusInfo = STATUS_MAP[status];
+    const glyph = iconFor(p);
+    const gradient = gradientFor(p);
+    const shortWhy = (p.why && p.why[0]) ? p.why[0] : p.reason;
+
+    return `
+      <article class="card" data-id="${p.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.title)} — view details">
+        <div class="poster" style="background:${gradient}">
+          <span class="poster-glyph" aria-hidden="true">${glyph}</span>
+          <span class="poster-title" style="font-size:${posterFontSize(p.title)}">${escapeHtml(p.title)}</span>
+          <span class="status-dot" style="background:${statusInfo.color}" title="${statusInfo.label}"></span>
+          <span class="universe-badge">${escapeHtml(p.universe)}</span>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <span class="card-title">${escapeHtml(p.title)}</span>
+          </div>
+          <div class="card-meta">
+            <span class="pill">${p.year||'TBA'}</span>
+            <span class="pill">${escapeHtml(p.category)}</span>
+            <span class="pill importance-${p.importance}">${p.importance}</span>
+            <span class="pill" title="Can I skip this?">${SKIP_ICON[p.skip]} Skip: ${p.skip}</span>
+            ${productionBadge(p)}
+          </div>
+          <p class="card-why">${escapeHtml(shortWhy)}</p>
+          <div class="card-footer">
+            <select class="status-select" data-id="${p.id}" aria-label="Set status for ${escapeHtml(p.title)}">
+              ${STATUSES.map(s=>`<option value="${s.key}" ${s.key===status?'selected':''}>${s.label}</option>`).join('')}
+            </select>
+            <span class="expand-hint">Details &rarr;</span>
+          </div>
+        </div>
+        <div class="card-progress"><span style="width:${status==='completed'||status==='rewatch'?'100%':status==='watching'?'50%':status==='skipped'?'100%':'0%'}; background:${statusInfo.color}"></span></div>
+      </article>
+    `;
+  }
+
+  /* =======================================================================
+     9. RENDER: MODAL (expanded project detail)
+     ======================================================================= */
+  function openModal(id){
+    const p = byId(id);
+    if(!p) return;
+    const status = statusOf(p.id);
+    const glyph = iconFor(p);
+    const gradient = gradientFor(p);
+
+    const depBox = (title, cls, items, resolveTitle) => `
+      <div class="dep-box ${cls}">
+        <h5>${title}</h5>
+        <ul>${ items && items.length ? items.map(i=>`<li>${escapeHtml(resolveTitle?resolveTitle(i):i)}</li>`).join('') : '<li class="none">None</li>' }</ul>
+      </div>`;
+
+    const root = document.getElementById('modalRoot');
+    root.innerHTML = `
+      <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+          <div class="modal-hero" style="background-image:linear-gradient(135deg, rgba(20,20,30,0.4), rgba(20,20,30,0.75)), ${gradient}">
+            <button class="modal-close" id="modalCloseBtn" aria-label="Close details">&times;</button>
+            <h2 id="modalTitle">${glyph} ${escapeHtml(p.title)}</h2>
+            <div class="modal-meta">
+              <span class="pill">${p.year||'TBA'}</span>
+              <span class="pill">${escapeHtml(p.universe)}</span>
+              <span class="pill">${escapeHtml(p.category)}</span>
+              <span class="pill">${escapeHtml(p.phase||'—')}</span>
+              <span class="pill importance-${p.importance}">${p.importance}</span>
+              <span class="pill">${fmtHours(p.runtime)}${p.runtimeNote?` <em>(${escapeHtml(p.runtimeNote)})</em>`:''}</span>
+              <span class="pill">${SKIP_ICON[p.skip]} Can I skip? ${p.skip}</span>
+              <span class="pill">${escapeHtml(p.streaming)}</span>
+              ${productionBadge(p)}
+            </div>
+            <p class="modal-synopsis">${escapeHtml(p.synopsis)}</p>
+          </div>
+          <div class="modal-body">
+            <div class="modal-section">
+              <h4>Why Should I Watch This?</h4>
+              <ul class="why-list">${p.why.map(w=>`<li>${escapeHtml(w)}</li>`).join('')}</ul>
+            </div>
+
+            <div class="modal-section">
+              <h4>Prerequisites &amp; Connections</h4>
+              <div class="dep-grid">
+                ${depBox('&#10003; Required Before', 'required', p.reqBefore, id=>byId(id)?byId(id).title:id)}
+                ${depBox('&#11088; Recommended Before', 'recommended', p.recBefore, id=>byId(id)?byId(id).title:id)}
+                ${depBox('&#128302; Introduces', 'introduces', p.introduces)}
+                ${depBox('&#8594; Leads Into', 'leadsinto', p.leadsInto, id=>byId(id)?byId(id).title:id)}
+              </div>
+            </div>
+
+            <div class="modal-section">
+              <h4>Why This Placement</h4>
+              <p class="reason-note"><b>Placement logic:</b> ${escapeHtml(p.reason)}</p>
+            </div>
+
+            <div class="modal-section">
+              <h4>Release &amp; Timeline</h4>
+              <div class="dep-grid">
+                <div class="dep-box leadsinto"><h5>&#128197; Release</h5><ul><li>${escapeHtml(releaseLine(p))}</li><li>${p.productionStatus==='released'?'Original release order: #'+p.originalReleaseOrder:productionBadge(p).replace(/<[^>]+>/g,'')}</li></ul></div>
+                <div class="dep-box introduces"><h5>&#8635; In-Story Placement</h5><ul><li>${escapeHtml(p.timelineLabel||'Unknown')}</li></ul></div>
+              </div>
+            </div>
+
+            ${p.notes ? `<div class="modal-section"><h4>Notes</h4><p class="modal-synopsis">${escapeHtml(p.notes)}</p></div>` : ''}
+
+            <div class="modal-section">
+              <h4>Your Progress</h4>
+              <div class="status-editor" id="modalStatusEditor" data-id="${p.id}">
+                ${STATUSES.map(s=>`<button type="button" data-status="${s.key}" class="${s.key===status?'active':''}">${s.label}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.style.overflow = 'hidden';
+
+    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('modalOverlay').addEventListener('click', (e)=>{ if(e.target.id==='modalOverlay') closeModal(); });
+    document.getElementById('modalStatusEditor').addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-status]');
+      if(!btn) return;
+      setStatus(p.id, btn.dataset.status);
+      openModal(p.id); // re-render modal to reflect new active state
+      renderAll(false); // refresh grid/dashboard behind it, keep filters
+    });
+  }
+  function closeModal(){
+    document.getElementById('modalRoot').innerHTML='';
+    document.body.style.overflow='';
+  }
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeModal(); });
+
+  /* =======================================================================
+     10. EVENTS
+     ======================================================================= */
+  function setStatus(id, statusKey){
+    state.progress[id] = statusKey;
+    saveState();
+  }
+
+  function renderAll(rerenderChips){
+    renderDashboard();
+    if(rerenderChips!==false) renderFilterChips();
+    renderGrid();
+  }
+
+  function escapeHtml(str){
+    if(str===undefined || str===null) return '';
+    return String(str).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(()=>t.classList.remove('show'), 2600);
+  }
+
+  function wireEvents(){
+    // Order mode toggle (3-way: curated / original / timeline)
+    document.querySelectorAll('.order-toggle button[data-mode]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        state.orderMode = btn.dataset.mode;
+        saveState();
+        document.querySelectorAll('.order-toggle button[data-mode]').forEach(b=>b.classList.toggle('active', b===btn));
+        updateOrderModeExplainer();
+        renderAll();
+      });
+    });
+
+    // Search (debounced lightly via input event; dataset is small so no real debounce needed)
+    document.getElementById('searchInput').addEventListener('input', (e)=>{
+      state.search = e.target.value;
+      renderGrid();
+    });
+
+    // Sort
+    document.getElementById('sortSelect').addEventListener('change', (e)=>{
+      state.sort = e.target.value;
+      renderGrid();
+    });
+
+    // Filter chips (delegated). Selecting a non-'all' chip toggles it;
+    // multiple chips combine with AND (e.g. "MCU" + "Essential").
+    document.getElementById('filterChips').addEventListener('click', (e)=>{
+      const btn = e.target.closest('.chip');
+      if(!btn) return;
+      const id = btn.dataset.chip;
+      if(id==='all'){
+        state.activeFilters = new Set(['all']);
+      } else {
+        state.activeFilters.delete('all');
+        if(state.activeFilters.has(id)) state.activeFilters.delete(id); else state.activeFilters.add(id);
+        if(state.activeFilters.size===0) state.activeFilters.add('all');
+      }
+      renderFilterChips();
+      renderGrid();
+    });
+
+    // Card clicks -> open modal; status-select clicks are stopped from bubbling.
+    document.getElementById('grid').addEventListener('click', (e)=>{
+      const select = e.target.closest('.status-select');
+      if(select){ return; } // handled by its own 'change' listener below
+      const card = e.target.closest('.card');
+      if(card) openModal(card.dataset.id);
+    });
+    document.getElementById('grid').addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' || e.key===' '){
+        const card = e.target.closest('.card');
+        if(card){ e.preventDefault(); openModal(card.dataset.id); }
+      }
+    });
+    document.getElementById('grid').addEventListener('change', (e)=>{
+      const select = e.target.closest('.status-select');
+      if(!select) return;
+      setStatus(select.dataset.id, select.value);
+      renderDashboard();
+      renderFilterChips();
+      // Re-render the single card in place rather than the whole grid for snappier feel.
+      renderGrid();
+    });
+
+    // Export / Import / Reset
+    document.getElementById('exportBtn').addEventListener('click', exportProgress);
+    document.getElementById('importBtn').addEventListener('click', ()=>document.getElementById('importFile').click());
+    document.getElementById('importFile').addEventListener('change', importProgress);
+    document.getElementById('resetBtn').addEventListener('click', resetProgress);
+  }
+
+  /* =======================================================================
+     11. IMPORT / EXPORT / RESET
+     ======================================================================= */
+  function exportProgress(){
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      orderMode: state.orderMode,
+      progress: state.progress,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'marvel-journey-tracker-backup.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Progress exported.');
+  }
+
+  function importProgress(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const data = JSON.parse(reader.result);
+        // Accept either { progress: {...} } or a bare { id: status, ... } map,
+        // and also the "status" field style described in the original brief
+        // (an array of { id, status } or { title, status } objects).
+        let incoming = {};
+        if(data.progress && typeof data.progress==='object'){
+          incoming = data.progress;
+        } else if(Array.isArray(data)){
+          data.forEach(item=>{
+            const id = item.id || (byTitle(item.title)||{}).id;
+            if(id && item.status) incoming[id] = normalizeStatus(item.status);
+          });
+        } else if(typeof data==='object'){
+          incoming = data;
+        }
+        let applied = 0;
+        Object.keys(incoming).forEach(id=>{
+          if(byId(id)){ state.progress[id] = normalizeStatus(incoming[id]); applied++; }
+        });
+        saveState();
+        renderAll();
+        showToast(`Imported progress for ${applied} project(s).`);
+      }catch(err){
+        console.error(err);
+        showToast('Import failed — file was not valid JSON.');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function byTitle(title){ return DATA_RAW.find(p=>p.title.toLowerCase()===String(title||'').toLowerCase()); }
+
+  // Normalizes a variety of plausible status spellings (e.g. from a hand-
+  // written JSON file) onto our canonical status keys.
+  function normalizeStatus(raw){
+    const s = String(raw||'').toLowerCase().replace(/[\s_]+/g,'-');
+    if(['completed','complete','done','watched'].includes(s)) return 'completed';
+    if(['watching','in-progress','in-progress-now'].includes(s)) return 'watching';
+    if(['skipped','skip'].includes(s)) return 'skipped';
+    if(['rewatch','rewatching'].includes(s)) return 'rewatch';
+    return 'need-to-watch';
+  }
+
+  function resetProgress(){
+    if(!confirm('Reset ALL progress back to "Need to Watch"? This cannot be undone (export a backup first if unsure).')) return;
+    DATA_RAW.forEach(p=>{ state.progress[p.id] = 'need-to-watch'; });
+    saveState();
+    renderAll();
+    showToast('Progress reset.');
+  }
+
+  function updateOrderModeExplainer(){
+    const el = document.getElementById('orderModeExplainer');
+    if(el) el.textContent = ORDER_MODES[state.orderMode].explainer;
+  }
+
+  /* =======================================================================
+     12. INIT
+     ======================================================================= */
+  function init(){
+    loadState();
+    // Reflect saved order mode in the toggle UI before first render.
+    document.querySelectorAll('.order-toggle button[data-mode]').forEach(b=>{
+      b.classList.toggle('active', b.dataset.mode === state.orderMode);
+    });
+    updateOrderModeExplainer();
+    wireEvents();
+    renderAll();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>
