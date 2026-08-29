@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Marvel Journey Tracker — First-Watch Order Companion</title>
+<title>Marvel Journey Tracker</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23e0263b'/%3E%3Cstop offset='.52' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%23f0b90b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial,sans-serif' font-size='25' font-weight='900' fill='%2307070c'%3EMJ%3C/text%3E%3C/svg%3E">
 
 <style>
 /* =====================================================================
@@ -37,7 +38,7 @@
   --teal:#33d9c8;              /* completed / positive accent */
   --teal-glow:rgba(51,217,200,0.35);
   --amber:#ff9f43;             /* watching state */
-  --slate:#5b5d70;             /* skipped state */
+  --slate:#5b5d70;             /* neutral/muted accent (used by the Completionist importance tag) */
   --danger:#ff4d5e;
 
   /* ---- Type ---------------------------------------------------------
@@ -167,7 +168,7 @@ a{ color:inherit; }
 .bar-row{ display:grid; grid-template-columns:120px 1fr 40px; align-items:center; gap:10px; margin-bottom:8px; font-size:12.5px; }
 .bar-row .bar-name{ color:var(--ink-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bar-track{ height:8px; border-radius:999px; background:rgba(255,255,255,0.07); overflow:hidden; }
-.bar-fill{ height:100%; border-radius:999px; background:linear-gradient(90deg, var(--crimson), var(--gold)); transition:width .5s ease; }
+.bar-fill{ display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, var(--crimson), var(--gold)); transition:width .5s ease; }
 .bar-row .bar-pct{ text-align:right; color:var(--ink-2); font-variant-numeric:tabular-nums; }
 
 /* ---- Achievements strip ------------------------------------------------ */
@@ -277,19 +278,26 @@ a{ color:inherit; }
 .card-why{ font-size:12.5px; color:var(--ink-1); line-height:1.45; flex:1; }
 
 .card-footer{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
-.status-select{
+/* Click-to-cycle status button. Reuses the exact same color tokens established for these three
+   statuses in the modal's status-editor buttons, so the visual language
+   stays consistent between the card control and the modal control. */
+.status-cycle-btn{
   flex:1; padding:8px 10px; border-radius:9px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.05);
-  color:var(--ink-0); font-size:12px; font-weight:600; cursor:pointer; outline:none;
+  color:var(--ink-0); font-size:12px; font-weight:700; cursor:pointer; outline:none; text-align:left;
+  transition:background .18s ease, border-color .18s ease, transform .1s ease;
 }
-.status-select:focus{ border-color:var(--crimson); }
-/* The dropdown POPUP list (the <option> elements) is rendered by the
-   browser/OS, not by our glass panel CSS, and it defaults to a white
-   background. Without explicit colors here, our light --ink-0 text
-   becomes nearly invisible against that white popup — so every option
-   gets an explicit dark background + light, legible text. */
-.status-select option{ background:#181923; color:var(--ink-0); }
+.status-cycle-btn:hover{ border-color:rgba(255,255,255,0.3); }
+.status-cycle-btn:active{ transform:scale(0.98); }
+.status-cycle-btn:focus-visible{ outline:2px solid var(--crimson); outline-offset:2px; }
+.status-cycle-btn[data-status="need-to-watch"]{ background:linear-gradient(135deg, var(--crimson), #a3172a); color:white; border-color:transparent; }
+.status-cycle-btn[data-status="watching"]{ background:var(--amber); color:#241300; border-color:transparent; }
+.status-cycle-btn[data-status="completed"]{ background:var(--teal); color:#04211d; border-color:transparent; }
+/* Unrelated to the status control: fixes the Sort dropdown's popup options,
+   which the browser renders on a white background by default. */
 .select-wrap select option{ background:#181923; color:var(--ink-0); }
 .expand-hint{ font-size:11px; color:var(--ink-2); white-space:nowrap; }
+.details-btn{ border:0; background:transparent; padding:0; cursor:pointer; }
+.details-btn:hover{ color:var(--ink-0); }
 
 /* Progress sliver along the bottom edge of a card, filled per status */
 .card-progress{ height:3px; width:100%; background:rgba(255,255,255,0.06); }
@@ -345,8 +353,6 @@ a{ color:inherit; }
 .status-editor button[data-status="completed"].active{ background:var(--teal); }
 .status-editor button[data-status="watching"].active{ background:var(--amber); }
 .status-editor button[data-status="need-to-watch"].active{ background:linear-gradient(135deg, var(--crimson), #a3172a); color:white; }
-.status-editor button[data-status="skipped"].active{ background:var(--slate); color:white; }
-.status-editor button[data-status="rewatch"].active{ background:var(--portal); }
 
 .reason-note{ font-family:var(--font-body); text-transform:none; letter-spacing:0; font-size:13px; color:var(--ink-1); background:rgba(240,185,11,0.08); border:1px solid rgba(240,185,11,0.25); border-radius:12px; padding:12px 14px; line-height:1.5; }
 .reason-note b{ color:var(--gold); }
@@ -520,14 +526,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
      ======================================================================= */
 
   // Ordered list of valid progress statuses and how to present them.
+  // The product uses a simple three-state status cycle.
   const STATUSES = [
     { key:'need-to-watch', label:'Need to Watch', color:'var(--crimson)' },
     { key:'watching',      label:'Watching',      color:'var(--amber)'   },
     { key:'completed',     label:'Completed',     color:'var(--teal)'    },
-    { key:'rewatch',       label:'Rewatch',       color:'var(--portal)'  },
-    { key:'skipped',       label:'Skipped',       color:'var(--slate)'   },
   ];
   const STATUS_MAP = Object.fromEntries(STATUSES.map(s=>[s.key,s]));
+  // Click-to-cycle order for the card-level status button.
+  const STATUS_CYCLE = ['need-to-watch','watching','completed'];
+  function nextStatus(current){
+    const idx = STATUS_CYCLE.indexOf(current);
+    return STATUS_CYCLE[(idx+1) % STATUS_CYCLE.length]; // idx===-1 (unknown/legacy value) safely lands on 'need-to-watch'
+  }
 
   // Watch-order modes. Kept as an explicit, named list (not just "release"
   // vs "timeline") per the accuracy audit: the old "Release Order" was
@@ -664,11 +675,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       const raw = localStorage.getItem(LS_KEY);
       if(raw){
         const parsed = JSON.parse(raw);
-        if(parsed && typeof parsed === 'object'){
-          state.progress = parsed.progress || {};
+        if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)){
+          state.progress = parsed.progress && typeof parsed.progress === 'object' && !Array.isArray(parsed.progress) ? parsed.progress : {};
           state.orderMode = parsed.orderMode || 'curated';
           // Old saves used 'release'/'timeline' mode keys; map onto the new 3-mode system.
           if(state.orderMode === 'release') state.orderMode = 'curated';
+          if(!ORDER_MODES[state.orderMode]) state.orderMode = 'curated';
         }
       } else {
         // No v2 save yet — check for a v1 save to migrate. Every id from the
@@ -677,7 +689,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         const legacyRaw = localStorage.getItem(LS_KEY_V1);
         if(legacyRaw){
           const legacy = JSON.parse(legacyRaw);
-          if(legacy && legacy.progress){
+          if(legacy && legacy.progress && typeof legacy.progress === 'object' && !Array.isArray(legacy.progress)){
             state.progress = legacy.progress;
             DATA_RAW.forEach(p=>{ if(!state.progress[p.id]) state.progress[p.id] = 'need-to-watch'; });
             saveState(); // persist the migration immediately so it's durable even without further interaction
@@ -686,8 +698,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         }
       }
     }catch(e){ console.error('Failed to load saved progress', e); }
-    // Any project not yet represented in saved progress defaults to need-to-watch.
-    DATA_RAW.forEach(p=>{ if(!state.progress[p.id]) state.progress[p.id] = 'need-to-watch'; });
+    // Canonicalize every current project value while retaining unrelated
+    // stored keys. This prevents a damaged/manual save from leaving an
+    // unsupported status that would break the status renderer without
+    // discarding data from a backup created by a different dataset version.
+    const savedProgress = state.progress;
+    let migratedSavedState = false;
+    state.progress = { ...savedProgress };
+    DATA_RAW.forEach(p=>{
+      const normalized = normalizeStatus(savedProgress[p.id]);
+      state.progress[p.id] = normalized;
+      if(savedProgress[p.id] !== undefined && savedProgress[p.id] !== normalized) migratedSavedState = true;
+    });
+    if(migratedSavedState) saveState();
   }
 
   function saveState(){
@@ -702,12 +725,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
      used across the dashboard and achievements.
      ======================================================================= */
 
-  function statusOf(id){ return state.progress[id] || 'need-to-watch'; }
-  function isCompleted(id){ return statusOf(id) === 'completed' || statusOf(id) === 'rewatch'; }
+  function statusOf(id){ return STATUS_MAP[state.progress[id]] ? state.progress[id] : 'need-to-watch'; }
+  function isCompleted(id){ return statusOf(id) === 'completed'; }
 
   function computeStats(){
     const total = DATA_RAW.length;
-    let completed=0, watching=0, skipped=0, remaining=0, rewatch=0;
+    let completed=0, watching=0, remaining=0;
     let movieCompleted=0, seriesCompleted=0, animCompleted=0;
     let runtimeRemaining=0, runtimeTotal=0;
 
@@ -716,26 +739,24 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       runtimeTotal += p.runtime||0;
       if(s==='completed'){ completed++; }
       else if(s==='watching'){ watching++; }
-      else if(s==='skipped'){ skipped++; }
-      else if(s==='rewatch'){ rewatch++; completed++; }
       else { remaining++; }
 
-      if(s!=='completed' && s!=='rewatch' && s!=='skipped'){ runtimeRemaining += p.runtime||0; }
+      if(s!=='completed'){ runtimeRemaining += p.runtime||0; }
 
-      if(s==='completed' || s==='rewatch'){
+      if(s==='completed'){
         if(p.category==='Movie') movieCompleted++;
         else if(p.category==='Series') seriesCompleted++;
         else if(p.category==='Animation') animCompleted++;
       }
     });
 
-    const completionPct = total ? Math.round((completed/total)*100) : 0;
+    const completionPct = total ? Math.max(0, Math.min(100, Math.round((completed/total)*100))) : 0;
     // Rough "estimated days remaining" assuming ~1 viewing hour/day on average.
     const hoursRemaining = runtimeRemaining/60;
     const estDays = Math.max(0, Math.round(hoursRemaining));
 
     return {
-      total, completed, watching, skipped, remaining, rewatch,
+      total, completed, watching, remaining,
       movieCompleted, seriesCompleted, animCompleted,
       runtimeRemaining, runtimeTotal, completionPct, hoursRemaining, estDays
     };
@@ -752,11 +773,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       g.total++;
       if(isCompleted(p.id)) g.done++;
     });
-    return Array.from(map.values()).map(g=>({ ...g, pct: g.total? Math.round((g.done/g.total)*100):0 }));
+    return Array.from(map.values()).map(g=>({ ...g, pct: g.total? Math.max(0, Math.min(100, Math.round((g.done/g.total)*100))):0 }));
   }
 
   // Current streak: consecutive most-recently-completed items in curated
-  // order that are marked completed/rewatch, counted back from the last
+  // order that are marked completed, counted back from the last
   // completed item in release order. A lightweight, deterministic proxy
   // for a "watch streak" since we don't store per-item timestamps.
   function computeStreak(){
@@ -797,7 +818,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   function byId(id){ return DATA_RAW.find(p=>p.id===id); }
 
   function achievementUnlocked(a){
-    if(a.all){ return DATA_RAW.every(p=>isCompleted(p.id) || statusOf(p.id)==='skipped'); }
+    if(a.all){ return DATA_RAW.every(p=>isCompleted(p.id)); }
     if(a.ids){ return a.ids.every(id=>isCompleted(id)); }
     if(a.group){ return DATA_RAW.filter(p=>p.saga===a.group).every(p=>isCompleted(p.id)); }
     if(a.universe){ return DATA_RAW.filter(p=>p.universe===a.universe).every(p=>isCompleted(p.id)); }
@@ -829,9 +850,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     { id:'upcoming', label:'Announced / Upcoming', test:p=>p.productionStatus!=='released' },
     { id:'completed', label:'Completed', test:p=>statusOf(p.id)==='completed' },
     { id:'remaining', label:'Remaining', test:p=>statusOf(p.id)==='need-to-watch' },
-    { id:'skipped', label:'Skipped', test:p=>statusOf(p.id)==='skipped' },
     { id:'watchingnow', label:'Watching', test:p=>statusOf(p.id)==='watching' },
-    { id:'rewatch', label:'Rewatch', test:p=>statusOf(p.id)==='rewatch' },
   ];
 
   function matchesSearch(p, q){
@@ -898,7 +917,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         ${statTile(fmtHours(s.runtimeRemaining),'Runtime Remaining','accent-portal')}
         ${statTile(s.estDays+'d','Est. Days Remaining (~1h/day)')}
         ${statTile(streak,'Current Streak','accent-gold')}
-        ${statTile(s.skipped,'Skipped')}
       </div>
       <div class="bars-grid">
         <div class="bar-group">
@@ -928,7 +946,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     return `<div class="stat-tile ${accent||''}"><div class="stat-value">${value}</div><div class="stat-label">${escapeHtml(label)}</div></div>`;
   }
   function barRow(g){
-    return `<div class="bar-row"><span class="bar-name">${escapeHtml(g.name)}</span><span class="bar-track"><span class="bar-fill" style="width:${g.pct}%"></span></span><span class="bar-pct">${g.pct}%</span></div>`;
+    return `<div class="bar-row"><span class="bar-name">${escapeHtml(g.name)}</span><span class="bar-track" role="progressbar" aria-label="${escapeHtml(g.name)} completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.pct}"><span class="bar-fill" style="width:${g.pct}%"></span></span><span class="bar-pct">${g.pct}%</span></div>`;
   }
   function fmtHours(mins){
     if(mins===null || mins===undefined) return 'TBA';
@@ -995,7 +1013,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     const shortWhy = (p.why && p.why[0]) ? p.why[0] : p.reason;
 
     return `
-      <article class="card" data-id="${p.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.title)} — view details">
+      <article class="card" data-id="${p.id}" aria-label="${escapeHtml(p.title)}">
         <div class="poster" style="background:${gradient}">
           <span class="poster-glyph" aria-hidden="true">${glyph}</span>
           <span class="poster-title" style="font-size:${posterFontSize(p.title)}">${escapeHtml(p.title)}</span>
@@ -1015,13 +1033,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
           </div>
           <p class="card-why">${escapeHtml(shortWhy)}</p>
           <div class="card-footer">
-            <select class="status-select" data-id="${p.id}" aria-label="Set status for ${escapeHtml(p.title)}">
-              ${STATUSES.map(s=>`<option value="${s.key}" ${s.key===status?'selected':''}>${s.label}</option>`).join('')}
-            </select>
-            <span class="expand-hint">Details &rarr;</span>
+            <button type="button" class="status-cycle-btn" data-id="${p.id}" data-status="${status}" aria-label="Status: ${statusInfo.label}. Click to change to the next status.">${statusInfo.label}</button>
+            <button type="button" class="expand-hint details-btn" aria-label="View details for ${escapeHtml(p.title)}">Details &rarr;</button>
           </div>
         </div>
-        <div class="card-progress"><span style="width:${status==='completed'||status==='rewatch'?'100%':status==='watching'?'50%':status==='skipped'?'100%':'0%'}; background:${statusInfo.color}"></span></div>
+        <div class="card-progress"><span style="width:${status==='completed'?'100%':status==='watching'?'50%':'0%'}; background:${statusInfo.color}"></span></div>
       </article>
     `;
   }
@@ -1125,7 +1141,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
      10. EVENTS
      ======================================================================= */
   function setStatus(id, statusKey){
-    state.progress[id] = statusKey;
+    if(!byId(id)) return;
+    state.progress[id] = normalizeStatus(statusKey);
     saveState();
   }
 
@@ -1189,29 +1206,22 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       renderGrid();
     });
 
-    // Card clicks -> open modal; status-select clicks are stopped from bubbling.
+    // Card clicks -> open modal. Status-cycle-button clicks are handled
+    // separately and must not also open the modal (they're nested inside
+    // the clickable card).
     document.getElementById('grid').addEventListener('click', (e)=>{
-      const select = e.target.closest('.status-select');
-      if(select){ return; } // handled by its own 'change' listener below
+      const cycleBtn = e.target.closest('.status-cycle-btn');
+      if(cycleBtn){
+        const id = cycleBtn.dataset.id;
+        setStatus(id, nextStatus(statusOf(id)));
+        renderDashboard();
+        renderFilterChips();
+        renderGrid(); // re-render so the button's label/color and the card's progress sliver reflect the new status immediately
+        return;
+      }
       const card = e.target.closest('.card');
       if(card) openModal(card.dataset.id);
     });
-    document.getElementById('grid').addEventListener('keydown', (e)=>{
-      if(e.key==='Enter' || e.key===' '){
-        const card = e.target.closest('.card');
-        if(card){ e.preventDefault(); openModal(card.dataset.id); }
-      }
-    });
-    document.getElementById('grid').addEventListener('change', (e)=>{
-      const select = e.target.closest('.status-select');
-      if(!select) return;
-      setStatus(select.dataset.id, select.value);
-      renderDashboard();
-      renderFilterChips();
-      // Re-render the single card in place rather than the whole grid for snappier feel.
-      renderGrid();
-    });
-
     // Export / Import / Reset
     document.getElementById('exportBtn').addEventListener('click', exportProgress);
     document.getElementById('importBtn').addEventListener('click', ()=>document.getElementById('importFile').click());
@@ -1249,21 +1259,23 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         // and also the "status" field style described in the original brief
         // (an array of { id, status } or { title, status } objects).
         let incoming = {};
-        if(data.progress && typeof data.progress==='object'){
+        if(data && data.progress && typeof data.progress==='object' && !Array.isArray(data.progress)){
           incoming = data.progress;
         } else if(Array.isArray(data)){
           data.forEach(item=>{
             const id = item.id || (byTitle(item.title)||{}).id;
             if(id && item.status) incoming[id] = normalizeStatus(item.status);
           });
-        } else if(typeof data==='object'){
+        } else if(data && typeof data==='object'){
           incoming = data;
         }
         let applied = 0;
         Object.keys(incoming).forEach(id=>{
           if(byId(id)){ state.progress[id] = normalizeStatus(incoming[id]); applied++; }
         });
+        if(data && ORDER_MODES[data.orderMode]) state.orderMode = data.orderMode;
         saveState();
+        syncOrderModeUi();
         renderAll();
         showToast(`Imported progress for ${applied} project(s).`);
       }catch(err){
@@ -1283,8 +1295,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     const s = String(raw||'').toLowerCase().replace(/[\s_]+/g,'-');
     if(['completed','complete','done','watched'].includes(s)) return 'completed';
     if(['watching','in-progress','in-progress-now'].includes(s)) return 'watching';
-    if(['skipped','skip'].includes(s)) return 'skipped';
-    if(['rewatch','rewatching'].includes(s)) return 'rewatch';
+    // Any unsupported imported value falls through to the default status.
     return 'need-to-watch';
   }
 
@@ -1301,16 +1312,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     if(el) el.textContent = ORDER_MODES[state.orderMode].explainer;
   }
 
+  function syncOrderModeUi(){
+    document.querySelectorAll('.order-toggle button[data-mode]').forEach(b=>{
+      b.classList.toggle('active', b.dataset.mode === state.orderMode);
+    });
+    updateOrderModeExplainer();
+  }
+
   /* =======================================================================
      12. INIT
      ======================================================================= */
   function init(){
     loadState();
     // Reflect saved order mode in the toggle UI before first render.
-    document.querySelectorAll('.order-toggle button[data-mode]').forEach(b=>{
-      b.classList.toggle('active', b.dataset.mode === state.orderMode);
-    });
-    updateOrderModeExplainer();
+    syncOrderModeUi();
     wireEvents();
     renderAll();
   }
